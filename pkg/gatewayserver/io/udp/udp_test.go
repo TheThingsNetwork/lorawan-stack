@@ -356,6 +356,188 @@ func TestScheduleLateCancel(t *testing.T) {
 	// A deadline-exceeded error means nothing was written — the expected outcome.
 }
 
+// TestRoundTripTimes verifies that round-trip times are recorded from the time between the downlink
+// message and its Tx acknowledgment, except for Kerlink gateways, which send the Tx acknowledgment at
+// transmission time instead of immediately.
+func TestRoundTripTimes(t *testing.T) { // nolint:tparallel
+	t.Parallel()
+
+	var (
+		timeout    = (1 << 4) * test.Delay
+		testConfig = udp.Config{
+			PacketHandlers:      2,
+			PacketBuffer:        10,
+			DownlinkPathExpires: 8 * timeout,
+			ConnectionExpires:   20 * timeout,
+			ScheduleLateTime:    0,
+		}
+	)
+
+	a, ctx := test.New(t)
+	ctx, cancelCtx := context.WithCancel(ctx)
+	defer cancelCtx()
+
+	is, _, closeIS := mockis.New(ctx)
+	defer closeIS()
+
+	c := componenttest.NewComponent(t, &component.Config{
+		ServiceBase: config.ServiceBase{
+			FrequencyPlans: config.FrequencyPlansConfig{
+				ConfigSource: "static",
+				Static:       test.StaticFrequencyPlans,
+			},
+		},
+	})
+	componenttest.StartComponent(t, c)
+	defer c.Close()
+
+	gs := mock.NewServer(c, is)
+	addr, _ := net.ResolveUDPAddr("udp", ":0")
+	lis, err := net.ListenUDP("udp", addr)
+	if !a.So(err, should.BeNil) {
+		t.FailNow()
+	}
+
+	go udp.Serve(ctx, gs, lis, testConfig) // nolint:errcheck
+
+	connections := &sync.Map{}
+
+	for _, tc := range []struct { // nolint:paralleltest
+		Name          string
+		EUI           types.EUI64
+		ExpectedCount int
+	}{
+		{
+			Name:          "Regular",
+			EUI:           types.EUI64{0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07, 0x07},
+			ExpectedCount: 1,
+		},
+		{
+			Name: "Kerlink/7076FF",
+			EUI:  types.EUI64{0x70, 0x76, 0xff, 0x00, 0x56, 0x07, 0x01, 0x02},
+		},
+		{
+			Name: "Kerlink/7276FF",
+			EUI:  types.EUI64{0x72, 0x76, 0xff, 0x00, 0x56, 0x07, 0x01, 0x02},
+		},
+	} {
+		// The subtests share the channel of new connections, so they cannot run in parallel.
+		t.Run(tc.Name, func(t *testing.T) {
+			a := assertions.New(t)
+
+			udpConn, err := net.Dial("udp", lis.LocalAddr().String())
+			if !a.So(err, should.BeNil) {
+				t.FailNow()
+			}
+			defer udpConn.Close()
+
+			write := func(packet encoding.Packet) {
+				t.Helper()
+				buf, err := packet.MarshalBinary()
+				if !a.So(err, should.BeNil) {
+					t.FailNow()
+				}
+				if _, err := udpConn.Write(buf); !a.So(err, should.BeNil) {
+					t.FailNow()
+				}
+			}
+			expectTxAck := func(conn *io.Connection) {
+				t.Helper()
+				select {
+				case <-conn.TxAck():
+				case <-time.After(timeout):
+					t.Fatal("Receive expected TxAck timeout")
+				}
+			}
+
+			// Establish a downlink path.
+			pullPacket := generatePullData(tc.EUI)
+			pullPacket.Token = [2]byte{0x00, 0x01}
+			write(pullPacket)
+			expectAck(t, udpConn, true, encoding.PullAck, pullPacket.Token)
+			conn := expectConnection(t, gs, connections, tc.EUI, true)
+
+			// Sync the gateway clock.
+			syncConcentratorTime := 300 * test.Delay
+			pushPacket := generatePushData(tc.EUI, false, syncConcentratorTime)
+			pushPacket.Token = [2]byte{0x00, 0x02}
+			write(pushPacket)
+			expectAck(t, udpConn, true, encoding.PushAck, pushPacket.Token)
+			time.Sleep(timeout) // Ensure that the clock sync is processed before scheduling.
+
+			// Send a Tx acknowledgment that does not match a downlink message, so that the server knows
+			// that the gateway has a JIT queue and sends the downlink message immediately.
+			txAckPacket := generateTxAck(tc.EUI, encoding.TxErrNone)
+			txAckPacket.Token = [2]byte{0xff, 0xff}
+			write(txAckPacket)
+			expectTxAck(conn)
+			_, _, _, _, count := conn.RTTStats(100, time.Now())
+			a.So(count, should.Equal, 0)
+
+			_, _, _, err = conn.ScheduleDown(
+				&ttnpb.DownlinkPath{
+					Path: &ttnpb.DownlinkPath_UplinkToken{
+						UplinkToken: io.MustUplinkToken(
+							&ttnpb.GatewayAntennaIdentifiers{GatewayIds: conn.Gateway().GetIds()},
+							uint32(syncConcentratorTime/time.Microsecond), // nolint:gosec
+							scheduling.ConcentratorTime(syncConcentratorTime),
+							time.Unix(0, int64(syncConcentratorTime)),
+							nil,
+						),
+					},
+				},
+				&ttnpb.DownlinkMessage{
+					RawPayload: []byte{0x01},
+					Settings: &ttnpb.DownlinkMessage_Request{
+						Request: &ttnpb.TxRequest{
+							Class:    ttnpb.Class_CLASS_A,
+							Priority: ttnpb.TxSchedulePriority_NORMAL,
+							Rx1Delay: ttnpb.RxDelay_RX_DELAY_1,
+							Rx1DataRate: &ttnpb.DataRate{
+								Modulation: &ttnpb.DataRate_Lora{
+									Lora: &ttnpb.LoRaDataRate{
+										SpreadingFactor: 7,
+										Bandwidth:       125000,
+										CodingRate:      band.Cr4_5,
+									},
+								},
+							},
+							Rx1Frequency:    868100000,
+							FrequencyPlanId: test.EUFrequencyPlanID,
+						},
+					},
+				},
+			)
+			if !a.So(err, should.BeNil) {
+				t.FailNow()
+			}
+
+			// Read the downlink message and acknowledge it with the same token.
+			var respBuf [65507]byte
+			udpConn.SetReadDeadline(time.Now().Add(timeout)) // nolint:errcheck,gosec
+			n, err := udpConn.Read(respBuf[:])
+			if !a.So(err, should.BeNil) {
+				t.FailNow()
+			}
+			var response encoding.Packet
+			if err := response.UnmarshalBinary(respBuf[:n]); !a.So(err, should.BeNil) {
+				t.FailNow()
+			}
+			if !a.So(response.PacketType, should.Equal, encoding.PullResp) {
+				t.FailNow()
+			}
+			txAckPacket = generateTxAck(tc.EUI, encoding.TxErrNone)
+			txAckPacket.Token = response.Token
+			write(txAckPacket)
+			expectTxAck(conn)
+			time.Sleep(timeout) // Ensure that the round-trip time is recorded.
+
+			_, _, _, _, count = conn.RTTStats(100, time.Now())
+			a.So(count, should.Equal, tc.ExpectedCount)
+		})
+	}
+}
+
 // TestScheduleLateDownlinkPathExpired verifies that a pending late-scheduled
 // write goroutine is cancelled when handleDown exits due to the downlink path
 // expiring (errDownlinkPathExpired), rather than firing after the path has gone.

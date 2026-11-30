@@ -435,7 +435,9 @@ func (s *srv) handleUp(ctx context.Context, st *state, packet encoding.Packet) e
 		if err := st.io.HandleTxAck(msg.TxAcknowledgment); err != nil {
 			logger.WithError(err).Warn("Failed to handle Tx acknowledgment")
 		}
-		if rtt != nil {
+		// Kerlink gateways send the Tx acknowledgment at transmission time instead of immediately, so the
+		// time between the downlink and its acknowledgment is not a round-trip time.
+		if rtt != nil && !io.IsKerlinkEUI(*packet.GatewayEUI) {
 			st.io.RecordRTT(*rtt, packet.ReceivedAt)
 		}
 		// TODO: Send event to NS (https://github.com/TheThingsNetwork/lorawan-stack/issues/76)
