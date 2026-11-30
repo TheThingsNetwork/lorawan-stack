@@ -1824,3 +1824,177 @@ func TestRateLimit(t *testing.T) {
 		})
 	})
 }
+
+func TestPingPongRTT(t *testing.T) { // nolint:paralleltest
+	a := assertions.New(t)
+	ctx := log.NewContext(test.Context(), test.GetLogger(t))
+	ctx, cancelCtx := context.WithCancel(ctx)
+	defer cancelCtx()
+
+	is, isAddr, cancelIS := mockis.New(ctx)
+	defer cancelIS()
+
+	c := componenttest.NewComponent(t, &component.Config{
+		ServiceBase: config.ServiceBase{
+			GRPC: config.GRPC{
+				Listen:                      ":0",
+				AllowInsecureForCredentials: true,
+			},
+			Cluster: cluster.Config{
+				IdentityServer: isAddr,
+			},
+			FrequencyPlans: config.FrequencyPlansConfig{
+				ConfigSource: "static",
+				Static:       test.StaticFrequencyPlans,
+			},
+		},
+	})
+	componenttest.StartComponent(t, c)
+	defer c.Close()
+	mustHavePeer(ctx, c, ttnpb.ClusterRole_ENTITY_REGISTRY)
+	gs := mock.NewServer(c, is)
+
+	var (
+		pingInterval = (1 << 4) * test.Delay
+		// refTimeDelay is the round-trip time that the gateway reports through RefTime. It is well above
+		// the ping-pong round-trip time on the loopback interface, and below maxValidRoundTripDelay.
+		refTimeDelay = (1 << 3) * test.Delay
+	)
+
+	web, err := New(ctx, gs, lbslns.NewFormatter(maxValidRoundTripDelay), Config{
+		WSPingInterval:       pingInterval,
+		MissedPongThreshold:  2,
+		AllowUnauthenticated: true,
+		UseTrafficTLSAddress: false,
+	})
+	if !a.So(err, should.BeNil) {
+		t.FailNow()
+	}
+	lis, err := net.Listen("tcp", serverAddress)
+	if !a.So(err, should.BeNil) {
+		t.FailNow()
+	}
+	defer lis.Close()
+	go http.Serve(lis, web) // nolint:errcheck,gosec
+	servAddr := fmt.Sprintf("ws://%s", lis.Addr().String())
+
+	for _, tc := range []struct { // nolint:paralleltest
+		Name         string
+		EUI          types.EUI64
+		DisablePongs bool
+		// ExpectPingRTT indicates that round-trip times are measured using ping-pong.
+		ExpectPingRTT bool
+		// ExpectRefTimeRTT indicates that round-trip times are measured using RefTime.
+		ExpectRefTimeRTT bool
+	}{
+		{
+			Name:          "Pongs",
+			EUI:           types.EUI64{0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x02},
+			ExpectPingRTT: true,
+		},
+		{
+			Name:             "NoPongs",
+			EUI:              types.EUI64{0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03},
+			DisablePongs:     true,
+			ExpectRefTimeRTT: true,
+		},
+		{
+			Name:          "Kerlink/Pongs",
+			EUI:           types.EUI64{0x70, 0x76, 0xff, 0x00, 0x56, 0x07, 0x01, 0x02},
+			ExpectPingRTT: true,
+		},
+		{
+			Name:         "Kerlink/NoPongs",
+			EUI:          types.EUI64{0x72, 0x76, 0xff, 0x00, 0x56, 0x07, 0x01, 0x02},
+			DisablePongs: true,
+		},
+	} {
+		t.Run(tc.Name, func(t *testing.T) {
+			a := assertions.New(t)
+
+			wsConn, _, err := websocket.DefaultDialer.Dial( // nolint:bodyclose
+				fmt.Sprintf("%s%seui-%s", servAddr, connectionRootEndPoint, tc.EUI), nil,
+			)
+			if !a.So(err, should.BeNil) {
+				t.Fatalf("Connection failed: %v", err)
+			}
+			defer wsConn.Close()
+
+			var gsConn *io.Connection
+			select {
+			case gsConn = <-gs.Connections():
+			case <-time.After(timeout):
+				t.Fatal("Connection timeout")
+			}
+
+			handler := NewPingPongHandler(wsConn, tc.DisablePongs, 0)
+			wsConn.SetPingHandler(handler.HandlePing)
+			go func() {
+				// The ping handler is called only when reading from the connection.
+				for {
+					if _, _, err := wsConn.ReadMessage(); err != nil {
+						return
+					}
+				}
+			}()
+
+			// Wait for a few pings.
+			select {
+			case err := <-handler.ErrCh():
+				t.Fatal(err)
+			case <-time.After(4 * pingInterval):
+			}
+			_, _, _, _, count := gsConn.RTTStats(100, time.Now())
+			if tc.ExpectPingRTT {
+				a.So(count, should.BeGreaterThan, 0)
+			} else {
+				a.So(count, should.Equal, 0)
+			}
+
+			// Send an uplink message with RefTime.
+			req, err := json.Marshal(lbslns.UplinkDataFrame{
+				MHdr:       0x40,
+				DevAddr:    0x11223344,
+				FCtrl:      0x30,
+				FPort:      0x00,
+				FCnt:       25,
+				FOpts:      "FD",
+				FRMPayload: "5fcc",
+				MIC:        12345678,
+				RadioMetaData: lbslns.RadioMetaData{
+					DataRate:  1,
+					Frequency: 868300000,
+					UpInfo: lbslns.UpInfo{
+						RxTime: 1548059982,
+						XTime:  12666373963464220,
+						RSSI:   89,
+						SNR:    9.25,
+					},
+				},
+				RefTime: float64(time.Now().Add(-refTimeDelay).UnixNano()) / float64(time.Second),
+			})
+			if !a.So(err, should.BeNil) {
+				t.FailNow()
+			}
+			handler.WriteMessage(t, websocket.TextMessage, req)
+			select {
+			case <-gsConn.Up():
+			case <-time.After(timeout):
+				t.Fatal("Read message timeout")
+			}
+
+			minRTT, maxRTT, _, _, count := gsConn.RTTStats(100, time.Now())
+			switch {
+			case tc.ExpectPingRTT:
+				// RefTime is ignored.
+				a.So(count, should.BeGreaterThan, 0)
+				a.So(maxRTT, should.BeLessThan, refTimeDelay)
+			case tc.ExpectRefTimeRTT:
+				a.So(count, should.Equal, 1)
+				a.So(minRTT, should.BeGreaterThanOrEqualTo, refTimeDelay)
+			default:
+				a.So(count, should.Equal, 0)
+			}
+		})
+	}
+}

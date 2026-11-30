@@ -166,6 +166,16 @@ func (h *PingPongHandler) HandlePing(data string) error {
 	return nil
 }
 
+// WriteMessage writes a message to the connection, synchronized with the pongs that the handler writes.
+func (h *PingPongHandler) WriteMessage(t *testing.T, messageType int, data []byte) {
+	t.Helper()
+	h.wsConnMu.Lock()
+	defer h.wsConnMu.Unlock()
+	if err := h.wsConn.WriteMessage(messageType, data); err != nil {
+		t.Fatalf("Failed to write message: %v", err)
+	}
+}
+
 func (h *PingPongHandler) ErrCh() <-chan error {
 	return h.errCh
 }

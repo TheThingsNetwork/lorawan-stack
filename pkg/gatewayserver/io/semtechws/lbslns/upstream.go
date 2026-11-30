@@ -523,6 +523,14 @@ func (f *lbsLNS) HandleUp( // nolint:gocyclo
 		if refTimeUnix == 0.0 {
 			return
 		}
+		// Round-trip times that are measured using WebSocket ping-pong take precedence over RefTime.
+		if pingRTT, _ := semtechws.GetSessionPingRTT(ctx); pingRTT {
+			return
+		}
+		// Kerlink gateways do not support time synchronization, so RefTime is not usable.
+		if io.IsKerlinkEUI(types.MustEUI64(ids.GetEui()).OrZero()) {
+			return
+		}
 		refTime := semtechws.TimeFromUnixSeconds(refTimeUnix)
 		delta := receivedAt.Sub(refTime)
 		logger := logger.WithFields(log.Fields(

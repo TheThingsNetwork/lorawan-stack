@@ -213,6 +213,7 @@ func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) 
 		eps          = s.formatter.Endpoints()
 		missingPongs = int64(0)
 		pongCount    = int64(0)
+		lastPingAt   = int64(0) // Unix nanoseconds of the last server ping that is not yet answered.
 		pongCh       = make(chan []byte, 1)
 		downstreamCh = make(chan []byte, 1)
 	)
@@ -327,18 +328,32 @@ func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) 
 	})
 
 	// Not all gateways support pongs to the server's pings.
-	ws.SetPongHandler(func(data string) error {
+	// Gateways that do respond with pongs get their round-trip times measured using ping-pong.
+	ws.SetPongHandler(func(string) error {
+		now := time.Now()
 		logger.Debug("Received client pong")
+		var outstanding int64
 		for n := atomic.LoadInt64(&missingPongs); ; n = atomic.LoadInt64(&missingPongs) {
 			if n == 0 {
 				logger.Warn("Unsolicited client pong")
 				return nil
 			}
 			if atomic.CompareAndSwapInt64(&missingPongs, n, n-1) {
+				outstanding = n
 				break
 			}
 		}
 		atomic.AddInt64(&pongCount, 1)
+		// Pongs cannot be correlated with pings, so only measure the round-trip time if there is exactly
+		// one ping outstanding.
+		pingAt := atomic.SwapInt64(&lastPingAt, 0)
+		if outstanding != 1 || pingAt == 0 {
+			return nil
+		}
+		if rtt := now.Sub(time.Unix(0, pingAt)); rtt > 0 {
+			UpdateSessionPingRTT(ctx, true)
+			conn.RecordRTT(rtt, now)
+		}
 		return nil
 	})
 
@@ -370,6 +385,7 @@ func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) 
 					logger.WithError(err).Warn("Gateway missed too many pings")
 					return err
 				}
+				atomic.StoreInt64(&lastPingAt, time.Now().UnixNano())
 				if err := ws.WriteControl(websocket.PingMessage, nil, time.Time{}); err != nil {
 					logger.WithError(err).Warn("Failed to send ping message")
 					return err
