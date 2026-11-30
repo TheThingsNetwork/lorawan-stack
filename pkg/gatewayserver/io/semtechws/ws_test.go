@@ -1882,6 +1882,10 @@ func TestPingPongRTT(t *testing.T) { // nolint:paralleltest
 		Name         string
 		EUI          types.EUI64
 		DisablePongs bool
+		// SkipPongs is the number of pings that the gateway does not respond to before it starts responding.
+		SkipPongs int
+		// EmptyPongs indicates that the gateway does not echo the payload of the ping.
+		EmptyPongs bool
 		// ExpectPingRTT indicates that round-trip times are measured using ping-pong.
 		ExpectPingRTT bool
 		// ExpectRefTimeRTT indicates that round-trip times are measured using RefTime.
@@ -1896,6 +1900,18 @@ func TestPingPongRTT(t *testing.T) { // nolint:paralleltest
 			Name:             "NoPongs",
 			EUI:              types.EUI64{0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03, 0x03},
 			DisablePongs:     true,
+			ExpectRefTimeRTT: true,
+		},
+		{
+			Name:          "SkipFirstPong",
+			EUI:           types.EUI64{0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04},
+			SkipPongs:     1,
+			ExpectPingRTT: true,
+		},
+		{
+			Name:             "EmptyPongs",
+			EUI:              types.EUI64{0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x05},
+			EmptyPongs:       true,
 			ExpectRefTimeRTT: true,
 		},
 		{
@@ -1928,6 +1944,10 @@ func TestPingPongRTT(t *testing.T) { // nolint:paralleltest
 			}
 
 			handler := NewPingPongHandler(wsConn, tc.DisablePongs, 0)
+			handler.SkipPongs(tc.SkipPongs)
+			if tc.EmptyPongs {
+				handler.EmptyPongs()
+			}
 			wsConn.SetPingHandler(handler.HandlePing)
 			go func() {
 				// The ping handler is called only when reading from the connection.

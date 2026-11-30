@@ -17,6 +17,7 @@ package semtechws
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -203,6 +204,10 @@ func (s *srv) handleConnectionInfo(w http.ResponseWriter, r *http.Request) {
 	logger.Debug("Sent connection info response message")
 }
 
+// pingPayloadSize is the size of the payload of server pings, which is the time of the ping in Unix
+// nanoseconds.
+const pingPayloadSize = 8
+
 var euiHexPattern = regexp.MustCompile("^eui-([a-f0-9A-F]{16})$")
 
 func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) {
@@ -329,25 +334,26 @@ func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) 
 
 	// Not all gateways support pongs to the server's pings.
 	// Gateways that do respond with pongs get their round-trip times measured using ping-pong.
-	ws.SetPongHandler(func(string) error {
+	ws.SetPongHandler(func(data string) error {
 		now := time.Now()
 		logger.Debug("Received client pong")
-		var outstanding int64
 		for n := atomic.LoadInt64(&missingPongs); ; n = atomic.LoadInt64(&missingPongs) {
 			if n == 0 {
 				logger.Warn("Unsolicited client pong")
 				return nil
 			}
 			if atomic.CompareAndSwapInt64(&missingPongs, n, n-1) {
-				outstanding = n
 				break
 			}
 		}
 		atomic.AddInt64(&pongCount, 1)
-		// Pongs cannot be correlated with pings, so only measure the round-trip time if there is exactly
-		// one ping outstanding.
-		pingAt := atomic.SwapInt64(&lastPingAt, 0)
-		if outstanding != 1 || pingAt == 0 {
+		// Pongs echo the payload of the ping that they respond to. Only measure the round-trip time if the
+		// pong responds to the last ping, and only once per ping.
+		if len(data) != pingPayloadSize {
+			return nil
+		}
+		pingAt := int64(binary.BigEndian.Uint64([]byte(data))) // nolint:gosec
+		if pingAt == 0 || !atomic.CompareAndSwapInt64(&lastPingAt, pingAt, 0) {
 			return nil
 		}
 		if rtt := now.Sub(time.Unix(0, pingAt)); rtt > 0 {
@@ -385,8 +391,11 @@ func (s *srv) handleTraffic(w http.ResponseWriter, r *http.Request) (err error) 
 					logger.WithError(err).Warn("Gateway missed too many pings")
 					return err
 				}
-				atomic.StoreInt64(&lastPingAt, time.Now().UnixNano())
-				if err := ws.WriteControl(websocket.PingMessage, nil, time.Time{}); err != nil {
+				// The payload is the time of the ping, which the gateway echoes in the pong.
+				pingAt := time.Now().UnixNano()
+				atomic.StoreInt64(&lastPingAt, pingAt)
+				payload := binary.BigEndian.AppendUint64(nil, uint64(pingAt)) // nolint:gosec
+				if err := ws.WriteControl(websocket.PingMessage, payload, time.Time{}); err != nil {
 					logger.WithError(err).Warn("Failed to send ping message")
 					return err
 				}
