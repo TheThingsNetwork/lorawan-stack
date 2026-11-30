@@ -964,10 +964,10 @@
   dependencies:
     "@babel/helper-plugin-utils" "^7.29.7"
 
-"@babel/plugin-transform-spread@^7.29.11", "@babel/plugin-transform-spread@^7.29.15":
-  version "7.29.15"
-  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-spread/-/plugin-transform-spread-7.29.15.tgz#6eb7017b2ce029cc78f671a752957c5557edc897"
-  integrity sha512-pRjXL7b9aBlzKQ7BAgzd4fald8z6tPCrpFun1lhndMYk8k2+5ccRDVlFDfgsnVK5lpP89yydrCdMqxB5sMNicg==
+"@babel/plugin-transform-spread@^7.29.11", "@babel/plugin-transform-spread@^7.29.16":
+  version "7.29.16"
+  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-spread/-/plugin-transform-spread-7.29.16.tgz#eee82bdfeb0a2d5c506eadc6febbc3aa7b24477f"
+  integrity sha512-hGstg/Knidvmmt6YCIZMQ1WvSp1bMaevQBml5tZ7paNZ1kGLDcq8vPls+wCkp5EHE3HhQciiyg2dmW/lSMgr1A==
   dependencies:
     "@babel/helper-plugin-utils" "^7.29.7"
     "@babel/helper-skip-transparent-expression-wrappers" "^7.29.13"
