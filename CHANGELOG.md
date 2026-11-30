@@ -11,13 +11,21 @@ For details about compatibility between different releases, see the **Commitment
 
 ### Added
 
-- `ttn_lw_gs_io_udp_scheduling_delay_seconds` histogram, `ttn_lw_gs_io_udp_pending_downlinks` gauge and `ttn_lw_gs_io_udp_schedule_delay_dropped_total` counter metrics, to observe downlink messages that are scheduled late on Semtech UDP Packet Forwarder gateways.
-
 ### Changed
 
 ### Deprecated
 
 ### Removed
+
+### Fixed
+
+### Security
+
+## [3.38.0] - unreleased
+
+### Added
+
+- `ttn_lw_gs_io_udp_scheduling_delay_seconds` histogram, `ttn_lw_gs_io_udp_pending_downlinks` gauge and `ttn_lw_gs_io_udp_schedule_delay_dropped_total` counter metrics, to observe downlink messages that are scheduled late on Semtech UDP Packet Forwarder gateways.
 
 ### Fixed
 
@@ -28,8 +36,6 @@ For details about compatibility between different releases, see the **Commitment
 - Fix JavaScript comment readability in dark mode in the code editor.
 - Fix storybook errors.
 - Flaky Console end-to-end tests.
-
-### Security
 
 ## [3.37.0] - 2026-11-04
 
@@ -3121,7 +3127,8 @@ For details about compatibility between different releases, see the **Commitment
 NOTE: These links should respect backports. See https://github.com/TheThingsNetwork/lorawan-stack/pull/1444/files#r333379706.
 -->
 
-[unreleased]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.37.0...v3.37
+[unreleased]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.38.0...v3.38
+[3.38.0]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.37.0...v3.38.0
 [3.37.0]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.36.2...v3.37.0
 [3.36.2]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.36.1...v3.36.2
 [3.36.1]: https://github.com/TheThingsNetwork/lorawan-stack/compare/v3.36.0...v3.36.1
