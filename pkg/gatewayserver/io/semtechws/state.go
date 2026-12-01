@@ -22,6 +22,7 @@ import (
 type state struct {
 	ID       *int32
 	TimeSync *bool
+	PingRTT  *bool
 }
 
 // updateState updates the session state.
@@ -79,6 +80,24 @@ func GetSessionTimeSync(ctx context.Context) (enabled bool, ok bool) {
 	d, ok := getState(ctx, func(st *state) any {
 		if st.TimeSync != nil {
 			return *st.TimeSync
+		}
+		return nil
+	}).(bool)
+	return d, ok
+}
+
+// UpdateSessionPingRTT updates whether round-trip times are measured using WebSocket ping-pong.
+func UpdateSessionPingRTT(ctx context.Context, b bool) {
+	updateState(ctx, func(st *state) {
+		st.PingRTT = &b
+	})
+}
+
+// GetSessionPingRTT returns whether round-trip times are measured using WebSocket ping-pong.
+func GetSessionPingRTT(ctx context.Context) (enabled bool, ok bool) {
+	d, ok := getState(ctx, func(st *state) any {
+		if st.PingRTT != nil {
+			return *st.PingRTT
 		}
 		return nil
 	}).(bool)
