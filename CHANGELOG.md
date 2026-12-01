@@ -13,11 +13,15 @@ For details about compatibility between different releases, see the **Commitment
 
 ### Changed
 
+- The Gateway Server measures round-trip times of LoRa Basics Station gateways using WebSocket ping-pong when the gateway responds with pongs. Gateways that do not respond with pongs keep using `RefTime`.
+
 ### Deprecated
 
 ### Removed
 
 ### Fixed
+
+- Incorrect round-trip times of several seconds for Kerlink gateways. Round-trip times are no longer recorded for Kerlink gateways that use the Semtech UDP Packet Forwarder, and Kerlink gateways that use LoRa Basics Station only use WebSocket ping-pong.
 
 ### Security
 

@@ -138,6 +138,8 @@ type PingPongHandler struct {
 	wsConnMu      sync.RWMutex
 	disablePong   bool
 	numberOfPongs int
+	skipPongs     int
+	emptyPongs    bool
 }
 
 // New returns a new PingPongHandler.
@@ -153,9 +155,26 @@ func NewPingPongHandler(wsConn *websocket.Conn, disablePong bool, numberOfPongs 
 	}
 }
 
+// SkipPongs makes the handler not respond to the first n pings.
+func (h *PingPongHandler) SkipPongs(n int) {
+	h.skipPongs = n
+}
+
+// EmptyPongs makes the handler respond with pongs that do not echo the payload of the ping.
+func (h *PingPongHandler) EmptyPongs() {
+	h.emptyPongs = true
+}
+
 func (h *PingPongHandler) HandlePing(data string) error {
 	if h.disablePong || h.numberOfPongs == 0 {
 		return nil
+	}
+	if h.skipPongs > 0 {
+		h.skipPongs--
+		return nil
+	}
+	if h.emptyPongs {
+		data = ""
 	}
 	h.wsConnMu.Lock()
 	defer h.wsConnMu.Unlock()
@@ -164,6 +183,16 @@ func (h *PingPongHandler) HandlePing(data string) error {
 	}
 	h.numberOfPongs--
 	return nil
+}
+
+// WriteMessage writes a message to the connection, synchronized with the pongs that the handler writes.
+func (h *PingPongHandler) WriteMessage(t *testing.T, messageType int, data []byte) {
+	t.Helper()
+	h.wsConnMu.Lock()
+	defer h.wsConnMu.Unlock()
+	if err := h.wsConn.WriteMessage(messageType, data); err != nil {
+		t.Fatalf("Failed to write message: %v", err)
+	}
 }
 
 func (h *PingPongHandler) ErrCh() <-chan error {
