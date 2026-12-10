@@ -22,6 +22,7 @@ For details about compatibility between different releases, see the **Commitment
 ### Fixed
 
 - Incorrect round-trip times of several seconds for Kerlink gateways. Round-trip times are no longer recorded for Kerlink gateways that use the Semtech UDP Packet Forwarder, and Kerlink gateways that use LoRa Basics Station only use WebSocket ping-pong.
+- Gateways remaining claimed on The Things Gateway Controller after an incomplete claiming process.
 
 ### Security
 
