@@ -20,6 +20,7 @@ import (
 	"crypto/tls"
 	"slices"
 	"strconv"
+	"time"
 
 	northboundv1 "go.thethings.industries/pkg/api/gen/tti/gateway/controller/northbound/v1"
 	"go.thethings.network/lorawan-stack/v3/pkg/cluster"
@@ -43,6 +44,9 @@ const (
 
 	// Default LoRa Basics Station LNS port of the Gateway Server.
 	defaultLNSPort uint16 = 8887
+
+	// Timeout for unclaiming a gateway on TTGC after a claim that could not be completed.
+	revertClaimTimeout = 10 * time.Second
 )
 
 type component interface {
@@ -138,6 +142,20 @@ func (*Upstream) supportsOption(
 	}
 
 	return false
+}
+
+func (u *Upstream) revertClaim(ctx context.Context, eui types.EUI64) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revertClaimTimeout)
+	defer cancel()
+
+	gtwClient := northboundv1.NewGatewayServiceClient(u.client)
+	_, err := gtwClient.Unclaim(ctx, &northboundv1.GatewayServiceUnclaimRequest{
+		GatewayId: eui.MarshalNumber(),
+		Domain:    u.client.Domain(ctx),
+	})
+	if err != nil && !errors.IsNotFound(err) {
+		log.FromContext(ctx).WithError(err).Warn("Failed to revert after failed claim on TTGC")
+	}
 }
 
 // Unclaim implements gateways.GatewayClaimer.
