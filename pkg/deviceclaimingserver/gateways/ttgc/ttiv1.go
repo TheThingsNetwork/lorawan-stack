@@ -35,13 +35,14 @@ import (
 //  2. Upsert a LoRa Packet Forwarder profile with the root CA presented by the given Gateway Server
 //  3. Upsert a Geolocation profile
 //  4. Update the gateway with the profiles
+//
+// If any step after claiming fails, the gateway is unclaimed.
 func (u *Upstream) claimTTIV1Gateway(
 	ctx context.Context, ids *ttnpb.GatewayIdentifiers, ownerToken, clusterAddress string,
-) (*dcstypes.GatewayMetadata, error) {
+) (_ *dcstypes.GatewayMetadata, retErr error) {
 	logger := log.FromContext(ctx)
 	eui := types.MustEUI64(ids.Eui).OrZero()
 
-	// Claim the gateway.
 	gtwClient := northboundv1.NewGatewayServiceClient(u.client)
 	_, err := gtwClient.Claim(ctx, &northboundv1.GatewayServiceClaimRequest{
 		GatewayId:  eui.MarshalNumber(),
@@ -51,6 +52,11 @@ func (u *Upstream) claimTTIV1Gateway(
 	if err != nil {
 		return nil, err
 	}
+	defer func() {
+		if retErr != nil {
+			u.revertClaim(ctx, eui)
+		}
+	}()
 
 	// Get the root CA from the Gateway Server and upsert the LoRa Packet Forwarder profile.
 	host, _, err := net.SplitHostPort(clusterAddress)
@@ -60,6 +66,7 @@ func (u *Upstream) claimTTIV1Gateway(
 	clusterAddress = net.JoinHostPort(host, "8889")
 	rootCA, err := u.getRootCA(ctx, clusterAddress)
 	if err != nil {
+		logger.WithError(err).Warn("Failed to get root CA from Gateway Server")
 		return nil, err
 	}
 	var (
