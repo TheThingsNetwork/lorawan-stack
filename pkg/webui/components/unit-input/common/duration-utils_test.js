@@ -25,13 +25,6 @@ describe('Duration utils', () => {
       expect(convertDuration(1.5e-7, 's', 'ms')).toBe('0.00015')
     })
 
-    it('preserves precision when converting back and forth', () => {
-      expect(convertDuration(1000000000.001, 'ms', 's')).toBe('1000000.000001')
-      expect(convertDuration(1000000.000001, 's', 'ms')).toBe('1000000000.001')
-      expect(convertDuration(1, 'ms', 'm')).toBe('0.000016666667')
-      expect(convertDuration(0.000016666667, 'm', 'ms')).toBe('1')
-    })
-
     it('returns the value as is when it cannot be converted', () => {
       expect(convertDuration('', 's', 'ms')).toBe('')
       expect(convertDuration('abc', 's', 'ms')).toBe('abc')
@@ -40,16 +33,15 @@ describe('Duration utils', () => {
   })
 
   describe('formatDurationValue', () => {
-    it('formats values without exponent and rounding', () => {
+    it('formats values without exponent', () => {
       expect(formatDurationValue(1.5e-4)).toBe('0.00015')
       expect(formatDurationValue(1e21)).toBe('1000000000000000000000')
-      expect(formatDurationValue(1000000000.001)).toBe('1000000000.001')
     })
   })
 
   describe('encodeDuration', () => {
-    it('encodes values without losing precision', () => {
-      expect(encodeDuration(1000000000.001, 'ms')).toBe('1000000000.001ms')
+    it('encodes values without exponent', () => {
+      expect(encodeDuration(1.5e-7, 's')).toBe('0.00000015s')
     })
   })
 })

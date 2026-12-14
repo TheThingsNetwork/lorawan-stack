@@ -12,94 +12,32 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-/* global BigInt */
-
-// The length of each unit in nanoseconds.
-const unitNanoseconds = Object.freeze({
-  ms: BigInt(1e6),
-  s: BigInt(1e9),
-  m: BigInt(60e9),
-  h: BigInt(3600e9),
-})
-
-// The number of fraction digits that converted values are rounded to, so that they keep the
-// nanosecond precision of durations.
-const unitFractionDigits = Object.freeze({
-  ms: 6,
-  s: 9,
-  m: 12,
-  h: 14,
+// The length of each unit in milliseconds.
+const unitFactors = Object.freeze({
+  ms: 1,
+  s: 1000,
+  m: 60 * 1000,
+  h: 60 * 60 * 1000,
 })
 
 // Matches a raw duration, e.g. `150ms`, `0.15s` or `1.5e-7s`. The unit consists only of the
 // trailing letters, so that the exponent of a number is not taken as part of the unit.
 const durationRegexp = /^(.*?)([a-zA-Z]*)$/
 
-// Matches a decimal number, optionally in exponential notation, e.g. `1.5` or `1.5e-7`.
-const decimalRegexp = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i
-
-// Returns `10^exponent` as `BigInt`.
-const pow10 = exponent => BigInt(`1${'0'.repeat(exponent)}`)
-
 /**
- * Parses a decimal number string into its exact integer digits and decimal exponent.
- *
- * @param {string} value - The decimal number, e.g. `1.5` or `1.5e-7`.
- * @returns {object|null} The `negative` sign, the `digits` as `BigInt` and the `exponent`, so
- * that the number equals `digits * 10^exponent`, or `null` when the value is not a decimal number.
- */
-const parseDecimal = value => {
-  const match = value.trim().match(decimalRegexp)
-  if (!match || (!match[2] && !match[3])) {
-    return null
-  }
-  const [, sign, integer = '', fraction = '', exponent = '0'] = match
-
-  return {
-    negative: sign === '-',
-    digits: BigInt(`${integer}${fraction}` || '0'),
-    exponent: parseInt(exponent) - fraction.length,
-  }
-}
-
-/**
- * Formats a scaled integer as a plain decimal string, without exponent and trailing zeros.
- *
- * @param {boolean} negative - Whether the number is negative.
- * @param {bigint} digits - The digits of the number.
- * @param {number} fractionDigits - The amount of digits that belong to the fraction.
- * @returns {string} The formatted number, e.g. `0.00015`.
- */
-const formatDecimal = (negative, digits, fractionDigits) => {
-  const padded = digits.toString().padStart(fractionDigits + 1, '0')
-  const integer = padded.slice(0, padded.length - fractionDigits)
-  const fraction = padded.slice(padded.length - fractionDigits).replace(/0+$/, '')
-  const sign = negative && digits !== BigInt(0) ? '-' : ''
-
-  return `${sign}${integer}${fraction ? `.${fraction}` : ''}`
-}
-
-/**
- * Formats a number as a plain decimal string, without exponent.
+ * Formats a number as a plain decimal string, without exponent and floating point noise.
  *
  * @param {number} value - The number to format.
  * @returns {string} The formatted number, e.g. `0.00015` instead of `1.5e-4`.
  */
-export const formatDurationValue = value => {
-  const decimal = parseDecimal(String(value))
-  if (!decimal) {
-    return String(value)
-  }
-  const { negative, digits, exponent } = decimal
-
-  return exponent >= 0
-    ? formatDecimal(negative, digits * pow10(exponent), 0)
-    : formatDecimal(negative, digits, -exponent)
-}
+export const formatDurationValue = value =>
+  Number(value.toPrecision(12)).toLocaleString('en-US', {
+    useGrouping: false,
+    maximumFractionDigits: 20,
+  })
 
 /**
  * Converts a duration value from one unit to another, so that the duration stays the same.
- * The conversion uses exact decimal arithmetic and keeps the nanosecond precision of durations.
  *
  * @param {number|string} value - The value in the `from` unit.
  * @param {string} from - The unit of the value.
@@ -113,22 +51,13 @@ export const convertDuration = (value, from, to) => {
     value === '' ||
     typeof number !== 'number' ||
     !isFinite(number) ||
-    !(from in unitNanoseconds) ||
-    !(to in unitNanoseconds)
+    !(from in unitFactors) ||
+    !(to in unitFactors)
   ) {
     return value
   }
 
-  const { negative, digits, exponent } =
-    (typeof value === 'string' && parseDecimal(value)) || parseDecimal(String(number))
-  const fractionDigits = unitFractionDigits[to]
-  const scale = exponent + fractionDigits
-  const numerator = digits * unitNanoseconds[from] * (scale >= 0 ? pow10(scale) : BigInt(1))
-  const denominator = unitNanoseconds[to] * (scale < 0 ? pow10(-scale) : BigInt(1))
-  // Round half away from zero.
-  const rounded = (BigInt(2) * numerator + denominator) / (BigInt(2) * denominator)
-
-  return formatDecimal(negative, rounded, fractionDigits)
+  return formatDurationValue((number * unitFactors[from]) / unitFactors[to])
 }
 
 /**
