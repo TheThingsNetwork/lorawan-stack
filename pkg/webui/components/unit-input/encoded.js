@@ -19,7 +19,7 @@ import PropTypes from '@ttn-lw/lib/prop-types'
 import UnitInput from './unit-input'
 
 const EncodedUnitInput = props => {
-  const { onChange, encode, decode, value, units, ...rest } = props
+  const { onChange, encode, decode, convert, value, units, ...rest } = props
 
   const decodedValue = decode(value)
   const { unit } = decodedValue
@@ -34,11 +34,15 @@ const EncodedUnitInput = props => {
   )
 
   const handleUnitChange = useCallback(
-    unit => {
-      setStoredUnit(unit)
-      onChange(encode(decodedValue.value, unit), true)
+    newUnit => {
+      // Convert the value to the new unit, so that the encoded value stays the same.
+      const newValue = convert
+        ? convert(decodedValue.value, decodedValue.unit, newUnit)
+        : decodedValue.value
+      setStoredUnit(newUnit)
+      onChange(encode(newValue, newUnit), true)
     },
-    [onChange, encode, decodedValue.value],
+    [onChange, encode, convert, decodedValue.value, decodedValue.unit],
   )
 
   return (
@@ -54,6 +58,7 @@ const EncodedUnitInput = props => {
 }
 
 EncodedUnitInput.propTypes = {
+  convert: PropTypes.func,
   decode: PropTypes.func.isRequired,
   encode: PropTypes.func.isRequired,
   onChange: PropTypes.func.isRequired,
@@ -68,6 +73,7 @@ EncodedUnitInput.propTypes = {
 }
 
 EncodedUnitInput.defaultProps = {
+  convert: undefined,
   value: undefined,
 }
 
