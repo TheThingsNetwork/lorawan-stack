@@ -16,9 +16,9 @@ import React from 'react'
 
 import sharedMessages from '@ttn-lw/lib/shared-messages'
 
-import { unit as unitRegexp } from '@console/lib/regexp'
-
 import EncodedUnitInput from '../encoded'
+
+import { convertDuration, decodeDuration, encodeDuration } from './duration-utils'
 
 const units = [
   { label: sharedMessages.milliseconds, value: 'ms' },
@@ -27,32 +27,14 @@ const units = [
   { label: sharedMessages.hours, value: 'h' },
 ]
 
-const encoder = (value, unit) => {
-  if (value === null) {
-    return null
-  }
-
-  return value ? `${value}${unit}` : unit
-}
-const decoder = (rawValue = '') => {
-  if (rawValue === null) {
-    return { value: '', unit: null }
-  }
-  const value = rawValue.split(unitRegexp)[0]
-  const unit = rawValue.slice(value.length) || null
-  return {
-    value: value ? Number(value) : undefined,
-    unit,
-  }
-}
-
 const DurationInput = props => (
   <EncodedUnitInput
     inputWidth="xxs"
     selectWidth="s"
     units={units}
-    encode={encoder}
-    decode={decoder}
+    encode={encodeDuration}
+    decode={decodeDuration}
+    convert={convertDuration}
     {...props}
   />
 )

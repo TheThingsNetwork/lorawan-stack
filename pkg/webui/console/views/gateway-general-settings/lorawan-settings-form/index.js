@@ -109,12 +109,6 @@ const LorawanSettingsForm = React.memo(props => {
           values: { minimumValue: delay.MINIMUM_GATEWAY_SCHEDULE_ANYTIME_DELAY },
         }}
         placeholder={`${delay.DEFAULT_GATEWAY_SCHEDULE_ANYTIME_DELAY}ms`}
-        units={[
-          { label: sharedMessages.milliseconds, value: 'ms' },
-          { label: sharedMessages.seconds, value: 's' },
-          { label: sharedMessages.minutes, value: 'm' },
-          { label: sharedMessages.hours, value: 'h' },
-        ]}
         tooltipId={tooltipIds.SCHEDULE_ANYTIME_DELAY}
       />
       <SubmitBar>
