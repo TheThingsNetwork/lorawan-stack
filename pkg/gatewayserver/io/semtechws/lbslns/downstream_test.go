@@ -154,14 +154,33 @@ func TestFromDownlinkMessage(t *testing.T) {
 	}
 }
 
-func TestFromDownlinkMessageNonExtendedXTime(t *testing.T) {
+func TestFromDownlinkMessageWithoutSession(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
 		Name             string
+		UplinkXTime      int64
 		ConcentratorTime scheduling.ConcentratorTime
 		ExpectedXTime    int64
 	}{
+		{
+			Name:             "ExtendedAfterRollover",
+			UplinkXTime:      1<<32 + 780557,
+			ConcentratorTime: scheduling.ConcentratorTime((1<<32 + 780557 + 1000000) * time.Microsecond),
+			ExpectedXTime:    1<<32 + 780557,
+		},
+		{
+			Name:             "ExtendedAfterMultipleRollovers",
+			UplinkXTime:      3<<32 + 780557,
+			ConcentratorTime: scheduling.ConcentratorTime((3<<32 + 780557 + 5000000) * time.Microsecond),
+			ExpectedXTime:    3<<32 + 780557 + 4000000,
+		},
+		{
+			Name:             "ExtendedWithRadioUnit",
+			UplinkXTime:      0x0100<<48 | (1<<32 + 780557),
+			ConcentratorTime: scheduling.ConcentratorTime((1<<32 + 780557 + 1000000) * time.Microsecond),
+			ExpectedXTime:    0x0100<<48 | (1<<32 + 780557),
+		},
 		{
 			Name:             "BeforeRollover",
 			ConcentratorTime: scheduling.ConcentratorTime((4277615293 + 1000000) * time.Microsecond),
@@ -183,7 +202,7 @@ func TestFromDownlinkMessageNonExtendedXTime(t *testing.T) {
 
 			a, ctx := test.New(t)
 			ctx = semtechws.NewContextWithSession(ctx, &semtechws.Session{})
-			semtechws.UpdateSessionID(ctx, 0)
+			semtechws.UpdateSessionXTime(ctx, tc.UplinkXTime)
 
 			raw, err := (&lbsLNS{}).FromDownlink(
 				ctx,
@@ -387,6 +406,22 @@ func TestTransferTime(t *testing.T) {
 			t.FailNow()
 		}
 		a.So(res.XTime, should.Equal, 780557)
+		a.So(res.GPSTime, should.Equal, semtechws.TimeToGPSTime(gpsTime))
+		a.So(res.MuxTime, should.Equal, semtechws.TimeToUnixSeconds(now))
+	}
+
+	// Gateways that extend the concentrator timestamp without using a session receive the extended xtime.
+	semtechws.UpdateSessionXTime(ctx, 1<<32+500000)
+	b, err = f.TransferTime(ctx, now, &gpsTime, &concentratorTime)
+	if !a.So(err, should.BeNil) {
+		t.FailNow()
+	}
+	if a.So(b, should.NotBeNil) {
+		var res TimeSyncResponse
+		if err := json.Unmarshal(b, &res); !a.So(err, should.BeNil) {
+			t.FailNow()
+		}
+		a.So(res.XTime, should.Equal, 1<<32+780557)
 		a.So(res.GPSTime, should.Equal, semtechws.TimeToGPSTime(gpsTime))
 		a.So(res.MuxTime, should.Equal, semtechws.TimeToUnixSeconds(now))
 	}

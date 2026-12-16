@@ -111,6 +111,64 @@ func TestIsExtendedXTimeSession(t *testing.T) {
 	}
 }
 
+func TestIsExtendedXTime(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		Name     string
+		XTime    int64
+		Expected bool
+	}{
+		{
+			Name:     "TimestampWithoutSession",
+			XTime:    4290303429,
+			Expected: false,
+		},
+		{
+			Name:     "TimestampWithoutSessionAfterRollover",
+			XTime:    780557,
+			Expected: false,
+		},
+		{
+			Name:     "MaxTimestampWithoutSession",
+			XTime:    1<<32 - 1,
+			Expected: false,
+		},
+		{
+			Name:     "ExtendedWithoutSession",
+			XTime:    1 << 32,
+			Expected: true,
+		},
+		{
+			Name:     "ExtendedWithoutSessionAfterMultipleRollovers",
+			XTime:    3<<32 + 780557,
+			Expected: true,
+		},
+		{
+			Name:     "RadioUnitWithoutSession",
+			XTime:    0x0100<<48 | 0xFFFFFFFF,
+			Expected: false,
+		},
+		{
+			Name:     "ExtendedWithRadioUnitWithoutSession",
+			XTime:    0x0100<<48 | 0x1FFFFFFFF,
+			Expected: true,
+		},
+		{
+			Name:     "Session",
+			XTime:    0x42<<48 | 780557,
+			Expected: true,
+		},
+	} {
+		t.Run(tc.Name, func(t *testing.T) {
+			t.Parallel()
+
+			a, _ := test.New(t)
+			a.So(IsExtendedXTime(tc.XTime), should.Equal, tc.Expected)
+		})
+	}
+}
+
 func TestConcentratorTimeToTimestampXTime(t *testing.T) {
 	t.Parallel()
 
