@@ -36,7 +36,18 @@ import (
 const (
 	// Prefix of the LNS API key name created by this claimer.
 	lnsKeyNamePrefix = "LNS Key (TTGC)"
+
+	// LoRa Basics Station LNS port of the Gateway Server used by The Things Indoor Gateways.
+	// The Things Indoor Gateway firmware only accepts specific certificate chains, so these gateways connect to
+	// a dedicated listener that presents such a chain.
+	ttigLNSPort = "8890"
 )
+
+// ttigEUIPrefix is the Gateway EUI prefix of The Things Indoor Gateways.
+var ttigEUIPrefix = types.EUI64Prefix{
+	EUI64:  types.EUI64{0x58, 0xA0, 0xCB, 0xFF, 0xFE, 0x80, 0x00, 0x00},
+	Length: 48,
+}
 
 var (
 	errCreateAPIKey = errors.DefineFailedPrecondition("create_api_key", "failed to create API key for gateway")
@@ -53,13 +64,7 @@ func (u *Upstream) claimLBSCUPSGateway(
 		return nil, err
 	}
 
-	host, _, err := net.SplitHostPort(clusterAddress)
-	if err != nil {
-		host = clusterAddress
-	}
-	lnsAddress := net.JoinHostPort(host, u.lnsPort)
-
-	if err := u.ClaimLBSGateway(ctx, ids, ownerToken, lnsKey.Key, lnsAddress); err != nil {
+	if err := u.ClaimLBSGateway(ctx, ids, ownerToken, lnsKey.Key, clusterAddress); err != nil {
 		return nil, err
 	}
 
@@ -68,17 +73,34 @@ func (u *Upstream) claimLBSCUPSGateway(
 	}, nil
 }
 
+// lbsLNSAddress returns the LoRa Basics Station LNS address of the Gateway Server. The Things Indoor Gateways use
+// their dedicated LNS port and all other gateways use the default port if an explicit one is not included in the
+// cluster address.
+func lbsLNSAddress(eui types.EUI64, clusterAddress, defaultPort string) string {
+	host, _, err := net.SplitHostPort(clusterAddress)
+	if err != nil {
+		host = clusterAddress
+	}
+	port := defaultPort
+	if eui.HasPrefix(ttigEUIPrefix) {
+		port = ttigLNSPort
+	}
+	return net.JoinHostPort(host, port)
+}
+
 // ClaimLBSGateway claims a LoRa Basics Station gateway on TTGC and configures its LNS settings.
 // The owner token is verified by TTGC against the owner token stored for the gateway.
 // The LNS key is sent as the gateway token: TTGC serves it as the LNS authentication token in the CUPS response.
 // It is a raw API key, without an authentication scheme prefix.
-// The LNS address and its root CA are stored in a shared LoRa Packet Forwarder profile that is attached
-// to the gateway.
+// The LNS address is derived from the cluster address and the Gateway EUI. The LNS address and its root CA are
+// stored in a shared LoRa Packet Forwarder profile that is attached to the gateway.
+// If the LNS settings cannot be configured, the gateway is unclaimed on TTGC.
 func (u *Upstream) ClaimLBSGateway(
-	ctx context.Context, ids *ttnpb.GatewayIdentifiers, ownerToken, lnsKey, lnsAddress string,
-) error {
+	ctx context.Context, ids *ttnpb.GatewayIdentifiers, ownerToken, lnsKey, clusterAddress string,
+) (retErr error) {
 	logger := log.FromContext(ctx)
 	eui := types.MustEUI64(ids.Eui).OrZero()
+	lnsAddress := lbsLNSAddress(eui, clusterAddress, u.lnsPort)
 
 	// Claim the gateway on TTGC.
 	gtwClient := northboundv1.NewGatewayServiceClient(u.client)
@@ -92,10 +114,16 @@ func (u *Upstream) ClaimLBSGateway(
 		logger.WithError(err).Warn("Failed to claim gateway on TTGC")
 		return err
 	}
+	defer func() {
+		if retErr != nil {
+			u.revertClaim(ctx, eui)
+		}
+	}()
 
-	// Get the Root CA from the Gateway Server.
+	// Get the root CA from the Gateway Server.
 	rootCA, err := u.getRootCA(ctx, lnsAddress)
 	if err != nil {
+		logger.WithError(err).Warn("Failed to get root CA from Gateway Server")
 		return err
 	}
 
