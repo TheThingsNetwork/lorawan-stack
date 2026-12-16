@@ -15,5 +15,7 @@
 /* eslint-disable import/no-commonjs */
 
 module.exports = {
-  process: () => 'module.exports = {};',
+  process: () => ({
+    code: 'module.exports = new Proxy({}, { get: (_, prop) => (prop === "__esModule" ? false : prop) });',
+  }),
 }
