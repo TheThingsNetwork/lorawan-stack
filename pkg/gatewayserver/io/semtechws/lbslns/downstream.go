@@ -114,7 +114,8 @@ func (f *lbsLNS) FromDownlink(
 		}
 	} else {
 		// The first 16 bits of XTime gets the session ID from the upstream
-		// latest XTime and the other 48 bits are concentrator timestamp accounted for rollover.
+		// latest XTime and the other 48 bits are concentrator timestamp accounted for rollover,
+		// unless the gateway uses the 32-bit concentrator timestamp as XTime.
 		sessionID, found := semtechws.GetSessionID(ctx)
 		if !found {
 			return nil, errSessionStateNotFound.New()
@@ -122,7 +123,7 @@ func (f *lbsLNS) FromDownlink(
 
 		concentratorTime := scheduling.ConcentratorTime(settings.ConcentratorTimestamp)
 		var xTime int64
-		if semtechws.IsExtendedXTimeSession(sessionID) {
+		if semtechws.GetSessionExtendedXTime(ctx) {
 			xTime = semtechws.ConcentratorTimeToXTime(sessionID, concentratorTime)
 			xTime = xTime - int64(time.Second/time.Microsecond) // Subtract a second, since the RX delay is 1.
 		} else {
@@ -209,7 +210,7 @@ func (*lbsLNS) TransferTime(
 		return response.MarshalJSON()
 	}
 
-	if semtechws.IsExtendedXTimeSession(sessionID) {
+	if semtechws.GetSessionExtendedXTime(ctx) {
 		response.XTime = semtechws.ConcentratorTimeToXTime(sessionID, *concentratorTime)
 	} else {
 		response.XTime = semtechws.ConcentratorTimeToTimestampXTime(*concentratorTime)

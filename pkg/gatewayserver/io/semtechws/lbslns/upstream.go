@@ -559,8 +559,8 @@ func (f *lbsLNS) HandleUp( // nolint:gocyclo
 		if onlyWithGPS && gpsTime == 0 {
 			return nil
 		}
-		if !semtechws.IsExtendedXTimeSession(semtechws.SessionIDFromXTime(xTime)) {
-			// The gateway reports only the 32-bit concentrator timestamp, which rolls over approximately
+		if !semtechws.IsExtendedXTime(xTime) {
+			// The gateway may report only the 32-bit concentrator timestamp, which rolls over approximately
 			// every 72 minutes. Let the scheduler synchronize using the concentrator timestamp, as it
 			// accounts for rollovers.
 			return nil
@@ -613,7 +613,7 @@ func (f *lbsLNS) HandleUp( // nolint:gocyclo
 			// The caller already handles the (nil, nil) case.
 			return nil, nil
 		}
-		semtechws.UpdateSessionID(ctx, semtechws.SessionIDFromXTime(jreq.UpInfo.XTime))
+		semtechws.UpdateSessionXTime(ctx, jreq.UpInfo.XTime)
 		ct := recordTime(jreq.RefTime, jreq.UpInfo.XTime, jreq.UpInfo.GPSTime)
 		if err := conn.HandleUp(up, ct); err != nil {
 			logger.WithError(err).Warn("Failed to handle upstream message")
@@ -637,7 +637,7 @@ func (f *lbsLNS) HandleUp( // nolint:gocyclo
 			// The caller already handles the (nil, nil) case.
 			return nil, nil
 		}
-		semtechws.UpdateSessionID(ctx, semtechws.SessionIDFromXTime(updf.UpInfo.XTime))
+		semtechws.UpdateSessionXTime(ctx, updf.UpInfo.XTime)
 		ct := recordTime(updf.RefTime, updf.UpInfo.XTime, updf.UpInfo.GPSTime)
 		if err := conn.HandleUp(up, ct); err != nil {
 			logger.WithError(err).Warn("Failed to handle upstream message")
@@ -656,7 +656,7 @@ func (f *lbsLNS) HandleUp( // nolint:gocyclo
 			logger.WithError(err).Warn("Failed to handle tx ack message")
 			return nil, err
 		}
-		semtechws.UpdateSessionID(ctx, semtechws.SessionIDFromXTime(txConf.XTime))
+		semtechws.UpdateSessionXTime(ctx, txConf.XTime)
 		// Transmission confirmation messages do not contain a RefTime, and cannot be used for
 		// RTT computations. The GPS timestamp is present only if the downlink is a class
 		// B downlink. We allow clock synchronization to occur only if GPSTime is present.
