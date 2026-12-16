@@ -29,12 +29,7 @@ import { getPayloadSections } from './utils'
 import style from './latest-decoded-payload-panel.styl'
 
 const m = defineMessages({
-  battery: 'Battery',
-  water: 'Water',
-  metering: 'Metering',
-  action: 'Action',
-  position: 'Position',
-  normalizedPayloadMessage: `We normalize data based on vendor's informations we gather in our <Link>Device repository</Link>.`,
+  normalizedPayloadMessage: `We normalize data based on vendor information we gather in our <Link>Device repository</Link>.`,
 })
 
 const PropertyItem = ({ value }) => (
@@ -63,7 +58,7 @@ const PropertySection = ({ title, icon, groups, firstItems }) => (
     </div>
     <div className="d-flex gap-cs-xs flex-wrap mt-cs-s">
       {groups.map((item, i) => (
-        <PropertyItem key={i} value={item.value} />
+        <PropertyItem key={`${i}-${item.value}`} value={item.value} />
       ))}
     </div>
   </div>
@@ -71,13 +66,23 @@ const PropertySection = ({ title, icon, groups, firstItems }) => (
 
 PropertySection.propTypes = {
   firstItems: PropTypes.bool.isRequired,
-  groups: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
-  icon: PropTypes.element.isRequired,
-  title: PropTypes.string.isRequired,
+  groups: PropTypes.arrayOf(
+    PropTypes.shape({
+      value: PropTypes.string.isRequired,
+    }),
+  ).isRequired,
+  icon: PropTypes.icon.isRequired,
+  title: PropTypes.message.isRequired,
 }
 
 const NormalizedPayload = ({ payload }) => {
-  const sections = getPayloadSections(payload, m)
+  const measurements = Array.isArray(payload) ? payload : [payload]
+  const sections = measurements.flatMap((measurement, measurementIndex) =>
+    getPayloadSections(measurement).map(section => ({
+      ...section,
+      key: `${measurementIndex}-${section.id}`,
+    })),
+  )
 
   return (
     <>
@@ -85,7 +90,7 @@ const NormalizedPayload = ({ payload }) => {
         <div className="d-flex flex-wrap gap-cs-m p-cs-m">
           {sections.map((section, i) => (
             <PropertySection
-              key={section.title}
+              key={section.key}
               title={section.title}
               icon={section.icon}
               groups={section.groups}
@@ -113,58 +118,70 @@ const NormalizedPayload = ({ payload }) => {
   )
 }
 
-NormalizedPayload.propTypes = {
-  payload: PropTypes.shape({
-    time: PropTypes.string,
-    battery: PropTypes.number,
-    soil: PropTypes.shape({
-      depth: PropTypes.number,
-      moisture: PropTypes.number,
-      temperature: PropTypes.number,
-      ec: PropTypes.number,
-      pH: PropTypes.number,
-      n: PropTypes.number,
-      p: PropTypes.number,
-      k: PropTypes.number,
+const normalizedMeasurementPropType = PropTypes.shape({
+  action: PropTypes.shape({
+    contactState: PropTypes.string,
+    motion: PropTypes.shape({
+      count: PropTypes.number,
+      detected: PropTypes.bool,
     }),
-    air: PropTypes.shape({
-      location: PropTypes.string,
-      temperature: PropTypes.number,
-      relativeHumidity: PropTypes.number,
-      pressure: PropTypes.number,
-      co2: PropTypes.number,
-      lightIntensity: PropTypes.number,
-    }),
-    wind: PropTypes.shape({
-      speed: PropTypes.number,
-      direction: PropTypes.number,
-    }),
+  }),
+  air: PropTypes.shape({
+    co2: PropTypes.number,
+    lightIntensity: PropTypes.number,
+    location: PropTypes.string,
+    pressure: PropTypes.number,
+    relativeHumidity: PropTypes.number,
+    temperature: PropTypes.number,
+  }),
+  battery: PropTypes.number,
+  metering: PropTypes.shape({
     water: PropTypes.shape({
-      leak: PropTypes.bool,
-      temperature: PropTypes.shape({
-        min: PropTypes.number,
-        max: PropTypes.number,
+      total: PropTypes.number,
+    }),
+  }),
+  position: PropTypes.shape({
+    latitude: PropTypes.number,
+    longitude: PropTypes.number,
+  }),
+  rain: PropTypes.shape({
+    cumulative: PropTypes.number,
+    intensity: PropTypes.number,
+  }),
+  soil: PropTypes.shape({
+    depth: PropTypes.number,
+    ec: PropTypes.number,
+    k: PropTypes.number,
+    moisture: PropTypes.number,
+    n: PropTypes.number,
+    p: PropTypes.number,
+    pH: PropTypes.number,
+    temperature: PropTypes.number,
+  }),
+  time: PropTypes.string,
+  water: PropTypes.shape({
+    leak: PropTypes.bool,
+    temperature: PropTypes.oneOfType([
+      PropTypes.number,
+      PropTypes.shape({
         avg: PropTypes.number,
         current: PropTypes.number,
+        max: PropTypes.number,
+        min: PropTypes.number,
       }),
-    }),
-    metering: PropTypes.shape({
-      water: {
-        total: PropTypes.number.isRequired,
-      },
-    }),
-    action: PropTypes.shape({
-      motion: {
-        detected: PropTypes.bool.isRequired,
-        count: PropTypes.number.isRequired,
-      },
-      contactState: PropTypes.string.isRequired,
-    }),
-    position: {
-      latitude: PropTypes.string.isRequired,
-      longitude: PropTypes.string.isRequired,
-    },
-  }).isRequired,
+    ]),
+  }),
+  wind: PropTypes.shape({
+    direction: PropTypes.number,
+    speed: PropTypes.number,
+  }),
+})
+
+NormalizedPayload.propTypes = {
+  payload: PropTypes.oneOfType([
+    normalizedMeasurementPropType,
+    PropTypes.arrayOf(normalizedMeasurementPropType),
+  ]).isRequired,
 }
 
 export default NormalizedPayload
