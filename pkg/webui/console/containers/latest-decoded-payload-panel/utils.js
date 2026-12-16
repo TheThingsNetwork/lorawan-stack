@@ -18,6 +18,7 @@ import {
   IconArrowsDoubleSwNe,
   IconBattery4,
   IconClock,
+  IconCloudRain,
   IconCurrentLocation,
   IconDroplet,
   IconPropeller,
@@ -27,6 +28,14 @@ import {
 } from '@ttn-lw/components/icon'
 
 import sharedMessages from '@ttn-lw/lib/shared-messages'
+
+const isFiniteNumber = value => typeof value === 'number' && Number.isFinite(value)
+const isBoolean = value => typeof value === 'boolean'
+
+const numberItem = (value, format) => (isFiniteNumber(value) ? { value: format(value) } : null)
+const booleanItem = (value, truthyLabel, falsyLabel) =>
+  isBoolean(value) ? { value: value ? truthyLabel : falsyLabel } : null
+const textItem = (value, format = v => v) => (value ? { value: format(value) } : null)
 
 export const directions = {
   N: 'North',
@@ -47,180 +56,121 @@ export const directions = {
   NNW: 'North North West',
 }
 
+const compassDirections = Object.keys(directions)
+
 export const degreesToCompass = degrees => {
-  const directions = [
-    'N',
-    'NNE',
-    'NE',
-    'ENE',
-    'E',
-    'ESE',
-    'SE',
-    'SSE',
-    'S',
-    'SSW',
-    'SW',
-    'WSW',
-    'W',
-    'WNW',
-    'NW',
-    'NNW',
-  ]
-  const index = Math.round(degrees / 22.5) % 16
-  return directions[index]
+  if (!isFiniteNumber(degrees)) {
+    return undefined
+  }
+  const index = ((Math.round(degrees / 22.5) % 16) + 16) % 16
+  return compassDirections[index]
 }
 
-export const getPayloadSections = (payload, m) => {
+const formatTime = time => {
+  const parsed = new Date(time)
+  return Number.isNaN(parsed.getTime()) ? String(time) : parsed.toLocaleString()
+}
+
+const getWaterTemperatureItems = temperature => {
+  if (isFiniteNumber(temperature)) {
+    return [numberItem(temperature, v => `${v}°C`)]
+  }
+  if (temperature && typeof temperature === 'object') {
+    return [
+      numberItem(temperature.min, v => `Min ${v}°C`),
+      numberItem(temperature.max, v => `Max ${v}°C`),
+      numberItem(temperature.avg, v => `Average ${v}°C`),
+      numberItem(temperature.current, v => `Current ${v}°C`),
+    ]
+  }
+  return []
+}
+
+export const getPayloadSections = payload => {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return []
+  }
+
   const sections = []
-
-  if (payload.time) {
-    sections.push({
-      title: sharedMessages.time,
-      icon: IconClock,
-      groups: [...(payload.time ? [{ value: new Date(payload.time).toLocaleString() }] : [])],
-    })
+  const pushSection = (id, title, icon, items) => {
+    const groups = items.filter(Boolean)
+    if (groups.length > 0) {
+      sections.push({ id, title, icon, groups })
+    }
   }
 
-  if (payload.battery) {
-    sections.push({
-      title: m.battery,
-      icon: IconBattery4,
-      groups: [...(payload.battery ? [{ value: `${payload.battery}V` }] : [])],
-    })
-  }
+  pushSection('time', sharedMessages.time, IconClock, [textItem(payload.time, formatTime)])
+
+  pushSection('battery', sharedMessages.normalizedPayloadBattery, IconBattery4, [
+    numberItem(payload.battery, v => `${v}V`),
+  ])
 
   if (payload.soil) {
-    sections.push({
-      title: sharedMessages.normalizedPayloadSoil,
-      icon: IconSeedling,
-      groups: [
-        ...(payload.soil.depth ? { value: `${payload.soil.depth} cm depth` } : []),
-        ...(payload.soil.moisture ? { value: `${payload.soil.moisture}% moisture` } : []),
-        ...(payload.soil.temperature ? { value: `${payload.soil.temperature}°C` } : []),
-        ...(payload.soil.ec ? { value: `${payload.soil.ec} dS/m` } : []),
-        ...(payload.soil.pH ? { value: `pH ${payload.soil.pH}` } : []),
-        ...(payload.soil.n ? { value: `Nitrogen ${payload.soil.n} ppm` } : []),
-        ...(payload.soil.p ? { value: `Phosporus ${payload.soil.p} ppm` } : []),
-        ...(payload.soil.k ? { value: `Potassium ${payload.soil.k} ppm` } : []),
-      ],
-    })
+    pushSection('soil', sharedMessages.normalizedPayloadSoil, IconSeedling, [
+      numberItem(payload.soil.depth, v => `${v} cm depth`),
+      numberItem(payload.soil.moisture, v => `${v}% moisture`),
+      numberItem(payload.soil.temperature, v => `${v}°C`),
+      numberItem(payload.soil.ec, v => `${v} dS/m`),
+      numberItem(payload.soil.pH, v => `pH ${v}`),
+      numberItem(payload.soil.n, v => `Nitrogen ${v} ppm`),
+      numberItem(payload.soil.p, v => `Phosphorus ${v} ppm`),
+      numberItem(payload.soil.k, v => `Potassium ${v} ppm`),
+    ])
   }
 
   if (payload.air) {
-    sections.push({
-      title: sharedMessages.normalizedPayloadAir,
-      icon: IconPropeller,
-      groups: [
-        ...(payload.air.location ? { value: capitalize(payload.air.location) } : []),
-        ...(payload.air.temperature ? { value: `${payload.air.temperature}°C` } : []),
-        ...(payload.air.relativeHumidity
-          ? {
-              value: `${payload.air.relativeHumidity}% relative humidity`,
-            }
-          : []),
-        ...(payload.air.pressure ? { value: `${payload.air.pressure} hPa` } : []),
-        ...(payload.air.co2 ? { value: `CO2 ${payload.air.co2} ppm` } : []),
-        ...(payload.air.lightIntensity
-          ? {
-              value: `${payload.air.lightIntensity} lux`,
-            }
-          : []),
-      ],
-    })
+    pushSection('air', sharedMessages.normalizedPayloadAir, IconPropeller, [
+      textItem(payload.air.location, capitalize),
+      numberItem(payload.air.temperature, v => `${v}°C`),
+      numberItem(payload.air.relativeHumidity, v => `${v}% relative humidity`),
+      numberItem(payload.air.pressure, v => `${v} hPa`),
+      numberItem(payload.air.co2, v => `CO2 ${v} ppm`),
+      numberItem(payload.air.lightIntensity, v => `${v} lux`),
+    ])
   }
 
   if (payload.wind) {
-    sections.push({
-      title: sharedMessages.normalizedPayloadWind,
-      icon: IconWind,
-      groups: [
-        ...(payload.wind.speed ? { value: `${payload.wind.speed} m/s` } : []),
-        ...(payload.wind.direction
-          ? { value: `${directions[degreesToCompass(payload.wind.direction)]}` }
-          : []),
-      ],
-    })
+    const compassDirection = degreesToCompass(payload.wind.direction)
+    pushSection('wind', sharedMessages.normalizedPayloadWind, IconWind, [
+      numberItem(payload.wind.speed, v => `${v} m/s`),
+      textItem(compassDirection, dir => directions[dir]),
+    ])
+  }
+
+  if (payload.rain) {
+    pushSection('rain', sharedMessages.normalizedPayloadRain, IconCloudRain, [
+      numberItem(payload.rain.intensity, v => `${v} mm/h`),
+      numberItem(payload.rain.cumulative, v => `${v} mm`),
+    ])
   }
 
   if (payload.water) {
-    sections.push({
-      title: m.water,
-      icon: IconDroplet,
-      groups: [
-        ...(payload.water.leak !== undefined
-          ? {
-              value: payload.water.leak ? 'Leak detected' : [],
-            }
-          : []),
-        ...(payload.water.temperature?.min
-          ? {
-              value: `Min ${payload.water.temperature.min}°C`,
-            }
-          : []),
-        ...(payload.water.temperature?.max
-          ? {
-              value: `Max ${payload.water.temperature.max}°C`,
-            }
-          : []),
-        ...(payload.water.temperature?.avg
-          ? {
-              value: `Average ${payload.water.temperature.avg}°C`,
-            }
-          : []),
-        ...(payload.water.temperature?.current
-          ? {
-              value: `Current ${payload.water.temperature.current}°C`,
-            }
-          : []),
-      ],
-    })
+    pushSection('water', sharedMessages.normalizedPayloadWater, IconDroplet, [
+      booleanItem(payload.water.leak, 'Leak detected', 'No leak detected'),
+      ...getWaterTemperatureItems(payload.water.temperature),
+    ])
   }
 
-  if (payload.metering?.water?.total !== undefined) {
-    sections.push({
-      title: m.metering,
-      icon: IconRulerMeasure,
-      groups: [
-        ...(payload.metering.water.total
-          ? {
-              value: `${payload.metering.water.total}L water`,
-            }
-          : []),
-      ],
-    })
+  if (payload.metering?.water) {
+    pushSection('metering', sharedMessages.normalizedPayloadMetering, IconRulerMeasure, [
+      numberItem(payload.metering.water.total, v => `${v}L water`),
+    ])
   }
 
   if (payload.action) {
-    sections.push({
-      title: m.action,
-      icon: IconArrowsDoubleSwNe,
-      groups: [
-        ...(payload.action.motion?.detected !== undefined
-          ? {
-              value: payload.action.motion.detected ? 'Motion detected' : [],
-            }
-          : []),
-        ...(payload.action.motion?.count !== undefined
-          ? {
-              value: `${payload.action.motion.count} motion events`,
-            }
-          : []),
-        ...(payload.action.contactState ? { value: `Sensor ${payload.action.contactState}` } : []),
-      ],
-    })
+    pushSection('action', sharedMessages.normalizedPayloadAction, IconArrowsDoubleSwNe, [
+      booleanItem(payload.action.motion?.detected, 'Motion detected', 'No motion detected'),
+      numberItem(payload.action.motion?.count, v => `${v} motion events`),
+      textItem(payload.action.contactState, state => `Sensor ${state}`),
+    ])
   }
 
   if (payload.position) {
-    sections.push({
-      title: m.position,
-      icon: IconCurrentLocation,
-      groups: [
-        ...(payload.position.latitude ? { value: `Latitude: ${payload.position.latitude}°` } : []),
-        ...(payload.position.longitude
-          ? { value: `Longitude: ${payload.position.longitude}` }
-          : []),
-      ],
-    })
+    pushSection('position', sharedMessages.normalizedPayloadPosition, IconCurrentLocation, [
+      numberItem(payload.position.latitude, v => `Latitude: ${v}°`),
+      numberItem(payload.position.longitude, v => `Longitude: ${v}°`),
+    ])
   }
+
   return sections
 }

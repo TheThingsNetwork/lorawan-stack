@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import React from 'react'
+import { capitalize, isPlainObject } from 'lodash'
 
 import PropTypes from '@ttn-lw/lib/prop-types'
 import sharedMessages from '@ttn-lw/lib/shared-messages'
@@ -22,27 +23,57 @@ import messages from '../messages'
 import DescriptionList from './shared/description-list'
 import JSONPayload from './shared/json-payload'
 
+const DOMAIN_TITLES = {
+  soil: sharedMessages.normalizedPayloadSoil,
+  air: sharedMessages.normalizedPayloadAir,
+  wind: sharedMessages.normalizedPayloadWind,
+  rain: sharedMessages.normalizedPayloadRain,
+  water: sharedMessages.normalizedPayloadWater,
+  metering: sharedMessages.normalizedPayloadMetering,
+  action: sharedMessages.normalizedPayloadAction,
+  position: sharedMessages.normalizedPayloadPosition,
+}
+
+const KNOWN_DOMAINS = Object.keys(DOMAIN_TITLES)
+
+const hasFields = value =>
+  isPlainObject(value) &&
+  Object.values(value).some(v => (isPlainObject(v) ? hasFields(v) : v !== undefined && v !== null))
+
 const ApplicationUplinkNormalizedPreview = React.memo(({ event }) => {
   const { data, identifiers } = event
-  const deviceIds = identifiers[0].device_ids
+  const deviceIds = identifiers?.[0]?.device_ids
+  const normalizedPayload = isPlainObject(data?.normalized_payload) ? data.normalized_payload : {}
+  const domains = [
+    ...KNOWN_DOMAINS,
+    ...Object.keys(normalizedPayload).filter(
+      key => key !== 'time' && key !== 'battery' && !KNOWN_DOMAINS.includes(key),
+    ),
+  ]
 
   return (
     <DescriptionList>
-      <DescriptionList.Byte title={messages.devAddr} data={deviceIds.dev_addr} />
-      {data.normalized_payload.soil && (
-        <DescriptionList.Item title={sharedMessages.normalizedPayloadSoil}>
-          <JSONPayload data={data.normalized_payload.soil} />
-        </DescriptionList.Item>
+      <DescriptionList.Byte title={messages.devAddr} data={deviceIds?.dev_addr} />
+      {typeof normalizedPayload.time === 'string' && normalizedPayload.time && (
+        <DescriptionList.Item title={sharedMessages.time} data={normalizedPayload.time} />
       )}
-      {data.normalized_payload.air && (
-        <DescriptionList.Item title={sharedMessages.normalizedPayloadAir}>
-          <JSONPayload data={data.normalized_payload.air} />
-        </DescriptionList.Item>
-      )}
-      {data.normalized_payload.wind && (
-        <DescriptionList.Item title={sharedMessages.normalizedPayloadWind}>
-          <JSONPayload data={data.normalized_payload.wind} />
-        </DescriptionList.Item>
+      {typeof normalizedPayload.battery === 'number' &&
+        Number.isFinite(normalizedPayload.battery) && (
+          <DescriptionList.Item
+            title={sharedMessages.normalizedPayloadBattery}
+            data={`${normalizedPayload.battery}V`}
+          />
+        )}
+      {domains.map(
+        domain =>
+          hasFields(normalizedPayload[domain]) && (
+            <DescriptionList.Item
+              key={domain}
+              title={KNOWN_DOMAINS.includes(domain) ? DOMAIN_TITLES[domain] : capitalize(domain)}
+            >
+              <JSONPayload data={normalizedPayload[domain]} />
+            </DescriptionList.Item>
+          ),
       )}
     </DescriptionList>
   )

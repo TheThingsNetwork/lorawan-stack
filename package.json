@@ -179,7 +179,6 @@
       "\\.(jpg|jpeg|svg|png|woff|woff2|ttf|eot|gif|webp)$": "<rootDir>/config/jest/files.transform.js"
     },
     "moduleNameMapper": {
-      "\\.(css|styl|less|sass)$": "identity-obj-proxy",
       "^\\@ttn-lw(.*)": "<rootDir>/pkg/webui$1",
       "^\\@console(.*)": "<rootDir>/pkg/webui/console$1",
       "^\\@account(.*)": "<rootDir>/pkg/webui/account$1",

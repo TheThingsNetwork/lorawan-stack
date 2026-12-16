@@ -22,6 +22,7 @@ For details about compatibility between different releases, see the **Commitment
 ### Fixed
 
 - Incorrect round-trip times of several seconds for Kerlink gateways. Round-trip times are no longer recorded for Kerlink gateways that use the Semtech UDP Packet Forwarder, and Kerlink gateways that use LoRa Basics Station only use WebSocket ping-pong.
+- Normalized payload display crashing in the Console when switching the Latest decoded payload panel to Normalized view, and missing domains in the Live data preview. Previously, Normalized view threw a runtime error for most sensor domains, only showed the first measurement of multi-measurement payloads and dropped zero and false readings, while the Live data preview only showed `soil`, `air` and `wind`. The Console now renders all normalized payload domains and measurements in both views, and ignores non-uplink events in the panel.
 
 ### Security
 

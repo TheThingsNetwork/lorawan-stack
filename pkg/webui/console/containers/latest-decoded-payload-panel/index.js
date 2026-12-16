@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defineMessages, FormattedNumber } from 'react-intl'
 import classnames from 'classnames'
 import { useDispatch, useSelector } from 'react-redux'
@@ -56,6 +56,7 @@ import { selectDeviceByIds, selectDeviceFetching } from '@console/store/selector
 import { selectConsolePreferences } from '@console/store/selectors/user-preferences'
 
 import NormalizedPayload from './normalized-payload'
+import { getPayloadSections } from './utils'
 
 import style from './latest-decoded-payload-panel.styl'
 
@@ -85,15 +86,21 @@ const m = defineMessages({
   normalized: 'Normalized',
 })
 
-const hasDecodedPayload = data => {
+export const getUplinkMessage = data => {
   const type = data?.['@type']?.split('.')?.pop()
 
-  return (
-    type === 'ApplicationUplink' ||
-    type === 'ApplicationUplinkNormalized' ||
-    type === 'ApplicationUp'
-  )
+  if (type === 'ApplicationUp') {
+    return data?.uplink_message
+  }
+
+  if (type === 'ApplicationUplink') {
+    return data
+  }
+
+  return undefined
 }
+
+export const hasDecodedPayload = data => Boolean(getUplinkMessage(data))
 
 const toggleOptions = [
   { label: m.default, value: 'default' },
@@ -134,15 +141,13 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
     setLatestEvent(actualLastEvent)
   }
 
-  const formattedPayload = JSON.stringify(
-    latestEvent?.data.uplink_message?.decoded_payload ?? {},
-    null,
-    2,
-  )
+  const uplinkMessage = getUplinkMessage(latestEvent?.data)
+
+  const formattedPayload = JSON.stringify(uplinkMessage?.decoded_payload ?? {}, null, 2)
 
   const canCopy = navigator.clipboard && navigator.clipboard.writeText
 
-  const devId = latestEvent ? latestEvent.identifiers[0].device_ids.device_id : null
+  const devId = latestEvent?.identifiers?.[0]?.device_ids?.device_id ?? null
 
   const { deviceName, image } = useSelector(state =>
     deviceNameAndImageSelector(state, appId, devId),
@@ -150,7 +155,12 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
   const imageFetching = useSelector(
     state => selectDeviceModelFetching(state) || selectDeviceFetching(state),
   )
-  const normalizedPayload = latestEvent?.data?.uplink_message?.normalized_payload
+  const normalizedPayload = uplinkMessage?.normalized_payload
+  const hasNormalizedPayload = useMemo(() => {
+    const measurements = Array.isArray(normalizedPayload) ? normalizedPayload : [normalizedPayload]
+    return measurements.some(measurement => getPayloadSections(measurement).length > 0)
+  }, [normalizedPayload])
+  const showNormalized = active === 'normalized' && hasNormalizedPayload
 
   // Fetch device data when payload event is received.
   useEffect(() => {
@@ -236,7 +246,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
                         content={m.rssi}
                         className="c-text-neutral-semilight"
                         values={{
-                          rssi: event?.data.uplink_message?.rx_metadata?.[0]?.rssi ?? 0,
+                          rssi: uplinkMessage?.rx_metadata?.[0]?.rssi ?? 0,
                         }}
                       />
                     </div>
@@ -246,7 +256,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
                         content={m.snr}
                         className="c-text-neutral-semilight"
                         values={{
-                          snr: event?.data.uplink_message?.rx_metadata?.[0]?.snr ?? 0,
+                          snr: uplinkMessage?.rx_metadata?.[0]?.snr ?? 0,
                         }}
                       />
                     </div>
@@ -269,7 +279,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
                     content={m.up}
                     className="c-text-neutral-semilight"
                     values={{
-                      up: <FormattedNumber value={event?.data.uplink_message?.f_cnt ?? 0} />,
+                      up: <FormattedNumber value={uplinkMessage?.f_cnt ?? 0} />,
                     }}
                   />
                 </div>
@@ -344,6 +354,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
       isDevice,
       modalVisible,
       darkTheme,
+      uplinkMessage,
     ],
   )
 
@@ -382,7 +393,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
               />
             )}
           </div>
-          <NormalizedPayload payload={normalizedPayload[0]} />
+          <NormalizedPayload payload={normalizedPayload} />
         </div>
       </>
     ),
@@ -396,7 +407,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
       shortCutLinkTitle={m.seeInLiveData}
       shortCutLinkPath={`${shortCutLinkPath}${latestEvent ? `?eventId=${latestEvent?.unique_id}` : ''}`}
       className={classnames(style.panel, className)}
-      toggleOptions={normalizedPayload ? toggleOptions : undefined}
+      toggleOptions={hasNormalizedPayload ? toggleOptions : undefined}
       activeToggle={active}
       onToggleClick={handleChange}
       onMouseEnter={handleMouseEnter}
@@ -404,9 +415,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
     >
       {latestEvent ? (
         <div className="pos-relative">
-          {active === 'default' || !normalizedPayload
-            ? getContent(latestEvent)
-            : getNormalized(latestEvent)}
+          {showNormalized ? getNormalized(latestEvent) : getContent(latestEvent)}
           <PortalledModal
             visible={modalVisible}
             noTitleLine
@@ -422,9 +431,7 @@ const LatestDecodedPayloadPanel = ({ appId, events, shortCutLinkPath, className,
                 <Button naked icon={IconX} onClick={handleCloseMaximizeCodeModal} />
               </div>
 
-              {active === 'default' || !normalizedPayload
-                ? getContent(latestEvent)
-                : getNormalized(latestEvent)}
+              {showNormalized ? getNormalized(latestEvent) : getContent(latestEvent)}
               <div className="d-flex j-center al-center gap-cs-m pt-cs-xl">
                 <Button
                   secondary
