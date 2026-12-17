@@ -947,12 +947,12 @@
   dependencies:
     "@babel/helper-plugin-utils" "^7.29.17"
 
-"@babel/plugin-transform-strict-mode@^7.29.7":
-  version "7.29.7"
-  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-strict-mode/-/plugin-transform-strict-mode-7.29.7.tgz#81a223852970e697a93e11932a5f809f0e0ec373"
-  integrity sha512-YjFcy7S8kEndK6dsK4UBISrMZa2MHiitApdZ7hTxAyQpX+Ct+aKgKOZoTx/Kcz6drgKxe50TIPUvZq7V4HGGKg==
+"@babel/plugin-transform-strict-mode@^7.29.17":
+  version "7.29.17"
+  resolved "https://registry.yarnpkg.com/@babel/plugin-transform-strict-mode/-/plugin-transform-strict-mode-7.29.17.tgz#65f9044c11b51a5d001171753c3fa9f841a0b3ca"
+  integrity sha512-Kd6L6d5f9V0Fk6hzNXn2OClAmNz8ENhqguGAmFFQELIRnj48UA+AO/4ye5qb5Cn2eCCODMzGOWglO2eWY5eQ+w==
   dependencies:
-    "@babel/helper-plugin-utils" "^7.29.7"
+    "@babel/helper-plugin-utils" "^7.29.17"
 
 "@babel/plugin-transform-template-literals@^7.29.17":
   version "7.29.17"
