@@ -13,17 +13,11 @@ For details about compatibility between different releases, see the **Commitment
 
 ### Changed
 
-- The Gateway Server measures round-trip times of LoRa Basics Station gateways using WebSocket ping-pong when the gateway responds with pongs. Gateways that do not respond with pongs keep using `RefTime`.
-
 ### Deprecated
 
 ### Removed
 
 ### Fixed
-
-- Downlink messages not being transmitted by LoRa Basics Station gateways that do not use a session in `xtime` but do account for rollovers of the 32-bit concentrator timestamp, such as some MikroTik gateways, after the concentrator timestamp rolled over for the first time, approximately 72 minutes after the concentrator started. The Gateway Server truncated the `xtime` of downlink messages to the 32-bit concentrator timestamp for all gateways without a session, which these gateways consider to be in the past. The Gateway Server now only does so for gateways that report the 32-bit concentrator timestamp as `xtime`.
-- Incorrect round-trip times of several seconds for Kerlink gateways. Round-trip times are no longer recorded for Kerlink gateways that use the Semtech UDP Packet Forwarder, and Kerlink gateways that use LoRa Basics Station only use WebSocket ping-pong.
-- Gateways remaining claimed on The Things Gateway Controller after an incomplete claiming process.
 
 ### Security
 
@@ -32,6 +26,10 @@ For details about compatibility between different releases, see the **Commitment
 ### Added
 
 - `ttn_lw_gs_io_udp_scheduling_delay_seconds` histogram, `ttn_lw_gs_io_udp_pending_downlinks` gauge and `ttn_lw_gs_io_udp_schedule_delay_dropped_total` counter metrics, to observe downlink messages that are scheduled late on Semtech UDP Packet Forwarder gateways.
+
+### Changed
+
+- The Gateway Server measures round-trip times of LoRa Basics Station gateways using WebSocket ping-pong when the gateway responds with pongs. Gateways that do not respond with pongs keep using `RefTime`.
 
 ### Fixed
 
@@ -42,6 +40,9 @@ For details about compatibility between different releases, see the **Commitment
 - Fix JavaScript comment readability in dark mode in the code editor.
 - Fix storybook errors.
 - Flaky Console end-to-end tests.
+- Downlink messages not being transmitted by LoRa Basics Station gateways that do not use a session in `xtime` but do account for rollovers of the 32-bit concentrator timestamp, such as some MikroTik gateways, after the concentrator timestamp rolled over for the first time, approximately 72 minutes after the concentrator started. The Gateway Server truncated the `xtime` of downlink messages to the 32-bit concentrator timestamp for all gateways without a session, which these gateways consider to be in the past. The Gateway Server now only does so for gateways that report the 32-bit concentrator timestamp as `xtime`.
+- Incorrect round-trip times of several seconds for Kerlink gateways. Round-trip times are no longer recorded for Kerlink gateways that use the Semtech UDP Packet Forwarder, and Kerlink gateways that use LoRa Basics Station only use WebSocket ping-pong.
+- Gateways remaining claimed on The Things Gateway Controller after an incomplete claiming process.
 
 ## [3.37.0] - 2026-11-04
 
