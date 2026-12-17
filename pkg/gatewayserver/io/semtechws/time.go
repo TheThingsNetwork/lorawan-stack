@@ -109,7 +109,7 @@ func ConcentratorTimeToXTime(id int32, t scheduling.ConcentratorTime) int64 {
 // concentrator time for gateways that do not extend the concentrator timestamp.
 // The XTime is the 32-bit unsigned concentrator timestamp, which rolls over in the same way
 // as the concentrator timestamp of the gateway.
-// See IsExtendedXTimeSession.
+// See IsExtendedXTime.
 func ConcentratorTimeToTimestampXTime(t scheduling.ConcentratorTime) int64 {
 	return int64(t) / int64(time.Microsecond) & XTime32BitLSBMask
 }
@@ -136,8 +136,19 @@ func SessionIDFromXTime(xTime int64) int32 {
 // IsExtendedXTimeSession returns whether the provided session ID belongs to a gateway
 // that extends the 32-bit concentrator timestamp to 48 bits in the XTime.
 // LoRa Basics Station never uses session 0 and accounts for rollovers in the lower 48 bits.
-// Some implementations report the raw 32-bit concentrator timestamp as
-// XTime, without a session and without accounting for rollovers.
+// Some implementations do not use a session. See IsExtendedXTime.
 func IsExtendedXTimeSession(id int32) bool {
 	return id&xTimeSessionMask != 0
+}
+
+// IsExtendedXTime returns whether the provided XTime, as reported by the gateway, shows that the
+// gateway extends the 32-bit concentrator timestamp to 48 bits in the XTime.
+// This is the case when the XTime contains a session, see IsExtendedXTimeSession, or when the
+// lower 48 bits exceed the 32-bit concentrator timestamp.
+// Some implementations do not use a session. Of these, some report the raw 32-bit concentrator
+// timestamp as XTime, which rolls over approximately every 72 minutes, while others account for
+// rollovers in the lower 48 bits. These cannot be told apart until the concentrator timestamp
+// rolled over for the first time, so the XTime is not considered extended until then.
+func IsExtendedXTime(xTime int64) bool {
+	return IsExtendedXTimeSession(SessionIDFromXTime(xTime)) || xTime&XTime48BitLSBMask > XTime32BitLSBMask
 }
