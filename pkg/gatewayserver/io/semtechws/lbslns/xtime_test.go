@@ -38,10 +38,11 @@ func (blockingWindowFrontend) DutyCycleStyle() scheduling.DutyCycleStyle {
 	return scheduling.DutyCycleStyleBlockingWindow
 }
 
-// TestNonExtendedXTimeRollover verifies that gateways which report only the 32-bit concentrator timestamp as
-// xtime (without session and without accounting for rollovers) can receive downlinks after a rollover.
-func TestNonExtendedXTimeRollover(t *testing.T) {
-	t.Parallel()
+// newUplinkAndDownlink returns a function that handles an uplink with the given xtime on a new gateway
+// connection, schedules a class A downlink as a response and returns the xtime of the downlink message sent
+// to the gateway.
+func newUplinkAndDownlink(t *testing.T) func(t *testing.T, xTime int64, fCnt uint) int64 {
+	t.Helper()
 
 	a, ctx := test.New(t)
 	ctx = semtechws.NewContextWithSession(ctx, &semtechws.Session{})
@@ -67,9 +68,7 @@ func TestNonExtendedXTimeRollover(t *testing.T) {
 	formatter := lbslns.NewFormatter(time.Second)
 	tokens := &io.DownlinkTokens{}
 
-	// uplinkAndDownlink handles an uplink with the given xtime, schedules a class A downlink as a response and
-	// returns the xtime of the downlink message sent to the gateway.
-	uplinkAndDownlink := func(t *testing.T, xTime int64, fCnt uint) int64 {
+	return func(t *testing.T, xTime int64, fCnt uint) int64 {
 		t.Helper()
 		a, _ := test.New(t)
 
@@ -157,6 +156,15 @@ func TestNonExtendedXTimeRollover(t *testing.T) {
 		a.So(dnmsg.RxDelay, should.Equal, 1)
 		return dnmsg.XTime
 	}
+}
+
+// TestNonExtendedXTimeRollover verifies that gateways which report only the 32-bit concentrator timestamp as
+// xtime (without session and without accounting for rollovers) can receive downlinks after a rollover.
+func TestNonExtendedXTimeRollover(t *testing.T) {
+	t.Parallel()
+
+	a, _ := test.New(t)
+	uplinkAndDownlink := newUplinkAndDownlink(t)
 
 	// Uplink and downlink before the concentrator timestamp rolls over.
 	a.So(uplinkAndDownlink(t, 1<<32-60000000, 1), should.Equal, 1<<32-60000000)
@@ -164,4 +172,38 @@ func TestNonExtendedXTimeRollover(t *testing.T) {
 	// The downlink must not be blocked by the downlink before the rollover, and the xtime must be the 32-bit
 	// concentrator timestamp of the uplink.
 	a.So(uplinkAndDownlink(t, 780557, 2), should.Equal, 780557)
+}
+
+// TestExtendedXTimeWithoutSession verifies that gateways which do not use a session in the xtime, but do
+// account for rollovers of the 32-bit concentrator timestamp in the lower 48 bits, can receive downlinks
+// after a rollover.
+func TestExtendedXTimeWithoutSession(t *testing.T) {
+	t.Parallel()
+
+	t.Run("Rollover", func(t *testing.T) {
+		t.Parallel()
+
+		a, _ := test.New(t)
+		uplinkAndDownlink := newUplinkAndDownlink(t)
+
+		// Uplink and downlink before the concentrator timestamp rolls over.
+		a.So(uplinkAndDownlink(t, 1<<32-60000000, 1), should.Equal, 1<<32-60000000)
+		// Uplink and downlink after the concentrator timestamp rolled over.
+		// The xtime of the downlink must not be truncated to the 32-bit concentrator timestamp, as the gateway
+		// would consider that to be in the past.
+		a.So(uplinkAndDownlink(t, 1<<32+780557, 2), should.Equal, 1<<32+780557)
+		a.So(uplinkAndDownlink(t, 1<<32+60780557, 3), should.Equal, 1<<32+60780557)
+	})
+
+	t.Run("ConnectAfterRollovers", func(t *testing.T) {
+		t.Parallel()
+
+		a, _ := test.New(t)
+		uplinkAndDownlink := newUplinkAndDownlink(t)
+
+		// The concentrator timestamp rolled over before the gateway connected.
+		a.So(uplinkAndDownlink(t, 3<<32+780557, 1), should.Equal, 3<<32+780557)
+		a.So(uplinkAndDownlink(t, 4<<32-60000000, 2), should.Equal, 4<<32-60000000)
+		a.So(uplinkAndDownlink(t, 4<<32+780557, 3), should.Equal, 4<<32+780557)
+	})
 }

@@ -21,6 +21,7 @@ import (
 // state represents the LBS session state.
 type state struct {
 	ID       *int32
+	Extended bool
 	TimeSync *bool
 	PingRTT  *bool
 }
@@ -51,9 +52,22 @@ func getState(ctx context.Context, f func(*state) any) any {
 }
 
 // UpdateSessionID updates the session ID.
+// Prefer UpdateSessionXTime when the XTime reported by the gateway is available.
 func UpdateSessionID(ctx context.Context, id int32) {
 	updateState(ctx, func(st *state) {
 		st.ID = &id
+		st.Extended = IsExtendedXTimeSession(id)
+	})
+}
+
+// UpdateSessionXTime updates the session ID and whether the gateway extends the 32-bit
+// concentrator timestamp in the XTime, based on the latest XTime reported by the gateway.
+// See IsExtendedXTime.
+func UpdateSessionXTime(ctx context.Context, xTime int64) {
+	id := SessionIDFromXTime(xTime)
+	updateState(ctx, func(st *state) {
+		st.ID = &id
+		st.Extended = IsExtendedXTime(xTime)
 	})
 }
 
@@ -73,6 +87,15 @@ func GetSessionID(ctx context.Context) (int32, bool) {
 		return nil
 	}).(int32)
 	return i, ok
+}
+
+// GetSessionExtendedXTime returns whether the gateway extends the 32-bit concentrator
+// timestamp in the XTime, based on the latest XTime reported by the gateway.
+func GetSessionExtendedXTime(ctx context.Context) bool {
+	b, ok := getState(ctx, func(st *state) any {
+		return st.Extended
+	}).(bool)
+	return ok && b
 }
 
 // GetSessionTimeSync returns the session time sync.
