@@ -74,10 +74,10 @@
     json5 "^2.2.3"
     semver "^6.3.1"
 
-"@babel/eslint-parser@^7.29.17":
-  version "7.29.17"
-  resolved "https://registry.yarnpkg.com/@babel/eslint-parser/-/eslint-parser-7.29.17.tgz#7289704463ab88799588e03868e1046f5044e1a0"
-  integrity sha512-sJGKbE6JM6uJ89ISu/CElYDl1p1Ix3AMkH22iMlLhsPINmVIBxNLgTjQvGahCB0rTuzuH07M2LbHklVxFet9Qw==
+"@babel/eslint-parser@^7.29.20":
+  version "7.29.20"
+  resolved "https://registry.yarnpkg.com/@babel/eslint-parser/-/eslint-parser-7.29.20.tgz#f0a8facd917a3c844a886af252896bbc3d6963df"
+  integrity sha512-sGXWCjbl+EQqjZEiZ2td/8ENPf9gKDKWkBMYMK359KP4f3e2fDjmXoHI0bBQNGsgYVnGe3pmku8A5pMOxFpwag==
   dependencies:
     "@nicolo-ribaudo/eslint-scope-5-internals" "5.1.1-v1"
     eslint-visitor-keys "^2.1.0"
