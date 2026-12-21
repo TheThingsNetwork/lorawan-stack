@@ -23,10 +23,10 @@
     "@csstools/css-tokenizer" "^3.0.3"
     lru-cache "^10.4.3"
 
-"@babel/cli@^7.29.17":
-  version "7.29.17"
-  resolved "https://registry.yarnpkg.com/@babel/cli/-/cli-7.29.17.tgz#c9107e9c500fc6796c4327f02427976021a58314"
-  integrity sha512-gpMFi4PcwSeoODgv5Ed2Gxbz8EhTJoOzSSNsgZHgHQRbz1Shm7jMSHAsMHyM29bBQDOZ0xbvgnzIqZ4A1qxuQw==
+"@babel/cli@^7.29.20":
+  version "7.29.20"
+  resolved "https://registry.yarnpkg.com/@babel/cli/-/cli-7.29.20.tgz#8c40861465ea2b02185e841bf159cdcf95ac896f"
+  integrity sha512-D6IGl+j4Lzx+Yo31H0bEMBext9LrCRP8nxDRQjNP9eAzYJUchg9UjAe7TS9Z+MiMXOeMovICbPlS78/Iu7VsBA==
   dependencies:
     "@jridgewell/trace-mapping" "^0.3.28"
     commander "^6.2.0"
