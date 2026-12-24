@@ -3303,12 +3303,12 @@
   dependencies:
     ts-dedent "^2.0.0"
 
-"@storybook/core@8.6.19":
-  version "8.6.19"
-  resolved "https://registry.yarnpkg.com/@storybook/core/-/core-8.6.19.tgz#20d912a8b65c2f292ff9e2bbfdd43025b0f833bd"
-  integrity sha512-o9TZn0YxSxjBOxkTlJWq9jFTZn53Wr83HNvX0k8YYxxA5evwt7kWubKs/RMTEIyXbsBKW7XUw7Cq9fLmhgJ3Bg==
+"@storybook/core@8.6.20":
+  version "8.6.20"
+  resolved "https://registry.yarnpkg.com/@storybook/core/-/core-8.6.20.tgz#58aae6aeafae44092074f54bf27b79cf37fb7313"
+  integrity sha512-APDfCaBlLcoxHy9i6lO3aTV9tvv9VNcbuXKuqvM+bf2P9+2Ao2vUWRDLprq+kVA9vZHJV6bIdn7Hn5vMzx7kQA==
   dependencies:
-    "@storybook/theming" "8.6.19"
+    "@storybook/theming" "8.6.20"
     better-opn "^3.0.2"
     browser-assert "^1.2.1"
     esbuild "^0.18.0 || ^0.19.0 || ^0.20.0 || ^0.21.0 || ^0.22.0 || ^0.23.0 || ^0.24.0 || ^0.25.0"
@@ -3413,10 +3413,10 @@
   resolved "https://registry.yarnpkg.com/@storybook/theming/-/theming-8.6.14.tgz#78c6dc878f705de70c67f2b2d08b8313b985d81a"
   integrity sha512-r4y+LsiB37V5hzpQo+BM10PaCsp7YlZ0YcZzQP1OCkPlYXmUAFy2VvDKaFRpD8IeNPKug2u4iFm/laDEbs03dg==
 
-"@storybook/theming@8.6.19":
-  version "8.6.19"
-  resolved "https://registry.yarnpkg.com/@storybook/theming/-/theming-8.6.19.tgz#0b4799fa7a7df9f14856f0df6380c9a2ce237365"
-  integrity sha512-IRbIk5klNSnSqBye/0FgkkyyIbJjzW+p1qaKGOYI+yKRktLCInypl9bh5YFkaPpr0m4lk7wY/GzS0uXPL1gS3g==
+"@storybook/theming@8.6.20":
+  version "8.6.20"
+  resolved "https://registry.yarnpkg.com/@storybook/theming/-/theming-8.6.20.tgz#d98dfc707cf8718da07248fd4f684f8d8cebd551"
+  integrity sha512-Mk8KTq6RMT4uUUELe88urpBOE0mh1LnlXLm8+NBV4UT4cXQ3AmlGH+nblYfBCzLbHCQhPDOMmxFoKEoIW10IKA==
 
 "@tabler/icons-react@^3.60.0":
   version "3.60.0"
@@ -13098,12 +13098,12 @@ storybook@11.0.7:
     oxc-parser "^0.155.0"
     oxc-resolver "11.21.2"
 
-storybook@^8.6.19:
-  version "8.6.19"
-  resolved "https://registry.yarnpkg.com/storybook/-/storybook-8.6.19.tgz#75ddacc222037a5c933f0816fa1c4ba9fd6dfd85"
-  integrity sha512-m1kbDTwaF8mwx0VdarVCF9nAedbxsAylD5nmohfe0cWRLn2UZGOtk/JuayhNeSQAvOgVa8rzoN9UvbAt0jnuIg==
+storybook@^8.6.20:
+  version "8.6.20"
+  resolved "https://registry.yarnpkg.com/storybook/-/storybook-8.6.20.tgz#350962ef807e688d62f8b4f664fa85fa62073b48"
+  integrity sha512-fzr7Hj5njQQ0a4M63yI1LaAhqbt6rUrNBxf9OUA8uoE9QWJFIaYHPfJhWj7WnC/uYjhJSk/58qTIBZSThy9MIA==
   dependencies:
-    "@storybook/core" "8.6.19"
+    "@storybook/core" "8.6.20"
 
 string-length@^4.0.2:
   version "4.0.2"
