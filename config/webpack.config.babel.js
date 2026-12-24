@@ -27,6 +27,7 @@ import { CleanWebpackPlugin } from 'clean-webpack-plugin'
 import ShellPlugin from 'webpack-shell-plugin'
 import CopyWebpackPlugin from 'copy-webpack-plugin'
 import ReactRefreshWebpackPlugin from '@pmmmwh/react-refresh-webpack-plugin'
+import TerserPlugin from 'terser-webpack-plugin'
 
 import pjson from '../package.json' with { type: 'json' }
 
@@ -230,6 +231,9 @@ export default {
   },
   optimization: {
     avoidEntryIife: false,
+    // Use terser explicitly, as the built-in minifier introduced in webpack 5.114
+    // emits invalid code for the libs bundle.
+    minimizer: [new TerserPlugin()],
     splitChunks: {
       cacheGroups: {
         styles: {
