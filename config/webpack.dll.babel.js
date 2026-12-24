@@ -17,6 +17,7 @@
 import path from 'path'
 
 import webpack from 'webpack'
+import TerserPlugin from 'terser-webpack-plugin'
 
 const { CONTEXT = '.', CACHE_DIR = '.cache', PUBLIC_DIR = 'public' } = process.env
 const mode = process.env.NODE_ENV === 'development' ? 'development' : 'production'
@@ -42,6 +43,11 @@ export default {
   devtool,
   recordsPath: path.resolve(context, CACHE_DIR, '_libs_records'),
   entry: { libs },
+  optimization: {
+    // Use terser explicitly, as the built-in minifier introduced in webpack 5.114
+    // emits invalid code for the libs bundle.
+    minimizer: [new TerserPlugin()],
+  },
   output: {
     filename: mode === 'production' ? '[name].[fullhash].bundle.js' : '[name].bundle.js',
     hashDigest: 'hex',
