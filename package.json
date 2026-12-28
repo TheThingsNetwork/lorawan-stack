@@ -77,7 +77,7 @@
     "terser-webpack-plugin": "^5.6.1",
     "wait-on": "^9.5.1",
     "webpack": "^5.114.1",
-    "webpack-cli": "^7.3.3",
+    "webpack-cli": "^8.0.0",
     "webpack-dev-server": "^6.4.1",
     "webpack-shell-plugin": "https://github.com/cdeutsch/webpack-shell-plugin.git#bee537d",
     "yargs": "^18.2.1"
