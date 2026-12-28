@@ -1782,10 +1782,10 @@
     "@formatjs/ecma402-abstract" "2.3.6"
     tslib "^2.8.0"
 
-"@formatjs/intl-datetimeformat@^8.2.4":
-  version "8.2.4"
-  resolved "https://registry.yarnpkg.com/@formatjs/intl-datetimeformat/-/intl-datetimeformat-8.2.4.tgz#c50a4338b91ceb2e728a1831bbf04a3ec8731fec"
-  integrity sha512-T/g8HoOcmN5XjBb2BD5B9RXLM//LRtV27tj8b/fL1dpo396cyYS9imj8U0JpzjwUsRZM/oUnrA1oO05Oodnvxg==
+"@formatjs/intl-datetimeformat@^9.0.1":
+  version "9.0.1"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-datetimeformat/-/intl-datetimeformat-9.0.1.tgz#bc5f7830a6365161ea34a4b34150b1ad7e45663d"
+  integrity sha512-2Ozc4AIxsixzcsmgtKB6IghKjO7O8Cy2WyQ9vjJMT61YkGi/WlwBetshtOQVbNFRvOk0c5SBbkNC+B4JI2ZPeA==
   dependencies:
     "@formatjs/intl-localematcher" "0.10.4"
 
