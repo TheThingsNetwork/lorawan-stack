@@ -14,6 +14,7 @@
 
 /* eslint-env node */
 
+import fs from 'fs'
 import path from 'path'
 
 import webpack from 'webpack'
@@ -27,7 +28,7 @@ const WEBPACK_GENERATE_PRODUCTION_SOURCEMAPS =
 const context = path.resolve(CONTEXT)
 const library = '[name]_[fullhash]'
 
-const pkg = require(path.resolve(context, 'package.json'))
+const pkg = JSON.parse(fs.readFileSync(path.resolve(context, 'package.json'), 'utf8'))
 const excludeLibs = ['react-hot-loader', 'ttn-lw']
 const libs = Object.keys(pkg.dependencies || {}).filter(lib => !excludeLibs.includes(lib))
 const devtool =

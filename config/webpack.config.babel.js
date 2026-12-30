@@ -257,9 +257,7 @@ export default {
           sourceMap: true,
           babelrc: true,
           plugins: [
-            !WEBPACK_DEV_SERVER_DISABLE_HMR &&
-              !production &&
-              require.resolve('react-refresh/babel'),
+            !WEBPACK_DEV_SERVER_DISABLE_HMR && !production && 'module:react-refresh/babel',
           ].filter(Boolean),
         },
       },
