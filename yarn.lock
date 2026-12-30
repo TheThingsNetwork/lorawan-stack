@@ -1838,10 +1838,10 @@
     "@formatjs/bigdecimal" "0.2.12"
     "@formatjs/intl-localematcher" "0.10.4"
 
-"@formatjs/intl-pluralrules@^7.2.2":
-  version "7.2.2"
-  resolved "https://registry.yarnpkg.com/@formatjs/intl-pluralrules/-/intl-pluralrules-7.2.2.tgz#cb8e90fddef6fde813446cdd921c32f3dbc8965a"
-  integrity sha512-SCJEPgAfT9ytZjs+nWbODJ1Ui8h3YjdZtv4ed4ndgzLhD+FOLw2j8KaBucNpu46F0XuBaXvXHqQihkIWcrf2jQ==
+"@formatjs/intl-pluralrules@^8.0.0":
+  version "8.0.0"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-pluralrules/-/intl-pluralrules-8.0.0.tgz#d20d51fad3996d12003df4aee64a7101f12d6f71"
+  integrity sha512-RlFkoGCjgD3QNb9KaTAH2hkmUYBTUUBnqG3bgFrJwqocS4Pcu9RQoeQ+Yho2ZLIJZ+VI2YHz+GCalO9VYUZuYw==
   dependencies:
     "@formatjs/bigdecimal" "0.2.12"
     "@formatjs/intl-localematcher" "0.10.4"
