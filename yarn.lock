@@ -1830,10 +1830,10 @@
   dependencies:
     tslib "^2.8.0"
 
-"@formatjs/intl-numberformat@^10.2.2":
-  version "10.2.2"
-  resolved "https://registry.yarnpkg.com/@formatjs/intl-numberformat/-/intl-numberformat-10.2.2.tgz#a37e7590e8dcb5a7b81aa3b166d8d6d5c5906987"
-  integrity sha512-r7IAoaAEqSg1YR4ppL7tD8ec+Qg02WXYC/Ll2hOtnCF5cfzGEhmOPQ3IPwnN8ypCJsTjKz+BIJ0BkglIzcEgAw==
+"@formatjs/intl-numberformat@^11.0.0":
+  version "11.0.0"
+  resolved "https://registry.yarnpkg.com/@formatjs/intl-numberformat/-/intl-numberformat-11.0.0.tgz#7f53cb6cfddf7ee802f527f9243c49ac96a6d2ff"
+  integrity sha512-UP6X1Vjfb5XFLxzFr3pFxb6P2X3y2gVM8U0FRuqMZduRQpPKGGFmxPOWJGxH3PChzYbn6wTwkvVKma8KCkNshQ==
   dependencies:
     "@formatjs/bigdecimal" "0.2.12"
     "@formatjs/intl-localematcher" "0.10.4"

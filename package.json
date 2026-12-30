@@ -87,7 +87,7 @@
     "@formatjs/intl-displaynames": "^8.0.7",
     "@formatjs/intl-listformat": "^9.1.4",
     "@formatjs/intl-locale": "^5.6.1",
-    "@formatjs/intl-numberformat": "^10.2.2",
+    "@formatjs/intl-numberformat": "^11.0.0",
     "@formatjs/intl-pluralrules": "^7.2.2",
     "@formatjs/intl-relativetimeformat": "^13.0.7",
     "@reduxjs/toolkit": "^2.16.0",
