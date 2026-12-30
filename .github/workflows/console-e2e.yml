@@ -213,7 +213,7 @@ jobs:
           name: cypress-failed-test-spec
           path: .cache/.failed-specs-*.txt
   cross-browser-smoke:
-    name: Cross-browser smoke tests (Firefox 141.0)
+    name: Cross-browser smoke tests (Firefox 162.0)
     runs-on: ubuntu-24.04
     env:
       NODE_ENV: development
@@ -238,9 +238,9 @@ jobs:
           name: "build-files"
       - name: Unzip build artifacts
         run: unzip -o build.zip
-      - name: Install Firefox 141.0 (tar.xz)
+      - name: Install Firefox 162.0 (tar.xz)
         run: |
-          FIREFOX_VERSION=141.0
+          FIREFOX_VERSION=162.0
           wget --no-verbose -O /tmp/firefox.tar.xz "https://download-installer.cdn.mozilla.net/pub/firefox/releases/${FIREFOX_VERSION}/linux-x86_64/en-US/firefox-${FIREFOX_VERSION}.tar.xz"
           sudo rm -rf /opt/firefox
           sudo tar -C /opt -xJf /tmp/firefox.tar.xz
